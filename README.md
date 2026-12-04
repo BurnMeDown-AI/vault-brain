@@ -75,5 +75,5 @@ Load a model that supports tools, start LM Studio's local server, then run
 
 ## Tests
 
-`python3 test.py`. The installer has been run for real on macOS only in an earlier form; the Windows
-and Linux login items have not been tried on a real desktop.
+`python3 test.py` (runs on macOS, Windows and Linux in GitHub Actions). The login items have not
+been tried on a real Windows or Linux desktop; please report problems in Issues.
