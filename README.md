@@ -8,7 +8,9 @@ reads and edits them. Use it in a browser tab or as a live desktop wallpaper.
 
 **[Try the demo in your browser](https://burnmedown-ai.github.io/vault-brain/)** (made-up data)
 
-[![Vault Brain showing demo data](docs/preview.png)](https://burnmedown-ai.github.io/vault-brain/)
+[![Notes lighting up in a sample vault as AIs read and edit them](docs/demo.gif)](https://burnmedown-ai.github.io/vault-brain/)
+
+*A made-up sample vault with scripted AI activity. Blue is Claude Code, purple is LM Studio.*
 
 Everything runs on your computer. No accounts, no packages to install, nothing sent to the internet.
 
