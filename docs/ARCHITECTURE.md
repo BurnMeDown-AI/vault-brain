@@ -57,8 +57,18 @@ dendrites and impulses all look up the same positions; switching layouts blends 
 - **Look**: glass-like somas with a glowing nucleus, short dendrites, links drawn as thin lines plus
   beads, an HDR scene with bloom, depth of field and a vignette. Decorative particles (the brain
   shell and dust) never light up.
-- **Activity**: a touch lights the note (read: agent color, edit: amber, write: orange). Impulses
+- **Activity**: a touch sends a bolt from the core to the note, which lights when the bolt lands a
+  fifth of a second later (read: agent color, edit: amber, write: orange). Impulses
   then travel only along that note's real links, up to three hops, fainter at each hop. Edits and
   writes leave a slow amber ember.
+- **Core**: the light that shows an AI is working. In the brain the brainstem itself glows, and in the
+  tree the roots and trunk do: extra points fill them, drawn only while lit, with bands of light
+  running up and a wave for each event. The other shapes get a glowing orb at their centre. An agent
+  counts as working from its first event until it answers (Claude Code's Stop). If it goes quiet
+  without answering, the light stays for a minute, then fades out over four minutes, so a stopped or
+  crashed session cannot keep it lit. Bolts start from the core, and its light falls on nearby notes
+  and fibres. The orb's rings, the light rays and the drifting particles are decoration. At rest none
+  of it is drawn.
 - **Events vs drawing**: events update plain arrays and the history panel; the draw loop only reads
-  them, at 30 frames per second (60 on High) and about 12 when nothing moves.
+  them, at 30 frames per second (60 on High) and about 12 when nothing moves (a lit core counts as
+  moving).

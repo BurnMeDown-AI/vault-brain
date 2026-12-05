@@ -8,10 +8,11 @@ Claude Code (or a local LM Studio model) reads and edits them. Use it in a brows
 
 **[Try the demo in your browser](https://burnmedown-ai.github.io/vault-brain/)** (made-up data)
 
-[![Notes in a sample vault lighting up in a 3D brain as AIs read and edit them, then the Shape menu switching to Galaxy](docs/demo.gif)](https://burnmedown-ai.github.io/vault-brain/)
+[![A sample vault as a 3D brain: the brainstem lights up while AIs read and edit notes, bolts fly to each note, then the Shape menu switches to Galaxy and the glow fades when they finish](docs/demo.gif)](https://burnmedown-ai.github.io/vault-brain/)
 
 *A made-up sample vault. The AI activity is scripted but goes through the same events the Claude Code hook sends.
-Blue is Claude Code, purple is LM Studio, amber is an edit; impulses travel only along real links.*
+Blue is Claude Code, purple is LM Studio, amber is an edit; impulses travel only along real links,
+and the glow lasts only while an AI works.*
 
 Everything runs on your computer. No accounts, no packages to install, nothing sent to the internet.
 
@@ -48,6 +49,11 @@ Opening `index.html` by itself shows demo data.
 Notes are glowing cells, real links are fine fibres, and when an AI reads, edits or writes a note an
 impulse travels along that note's real links (agent color for reads, amber for edits, orange for writes).
 
+While any AI is working, the shape lights up from within: the brain's brainstem glows, the tree's
+roots and trunk fill with light, and the other shapes get a glowing core at their centre. The light
+takes the working agent's color, and a bolt flies from it to each note the AI touches. When every AI
+has answered (or gone 5 minutes without an event), it fades out and the view is as calm as before.
+
 - **Shape** menu at the top: 3D brain, sphere, galaxy, network, or a formed shape (hollow orb, holo
   core, DNA helix, cube, torus ring, a tree with one limb per top-level folder, flat network).
 - Drag to rotate; scroll or pinch to zoom (the camera never zooms by itself).
@@ -55,7 +61,8 @@ impulse travels along that note's real links (agent color for reads, amber for e
 - The settings button (top right) has glow, particles, depth of field, intensity, quality, auto rotate and labels.
 - Only Claude Code's own file reads, edits and writes light up a note. Searches show in the activity
   panel but light no note, because the hook does not send search results. Clusters come from your
-  links, and the shell and dust particles are decoration that never lights up.
+  links. The shell and dust particles are decoration that never lights up; the glow and its light
+  rays only show that an AI is working, not what it does.
 - Needs WebGL 2 (any current browser). How it works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Desktop wallpaper (optional)

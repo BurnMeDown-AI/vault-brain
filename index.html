@@ -149,7 +149,7 @@ const agents = new Map(), history = [], lastTouch = new Map(); // lastTouch: not
 let lastEvent = 0, liveState = 'wait', mode = 'live';
 function agentInfo(name) {
   let a = agents.get(name);
-  if (!a) { const color = AGENT_COLORS[name] || SPARE[[...agents.keys()].filter(n => !AGENT_COLORS[n]).length % SPARE.length]; a = {name, color, rgb: hex(color), state: '', stateT: 0, last: '', lastT: 0}; agents.set(name, a); renderLegend(); }
+  if (!a) { const color = AGENT_COLORS[name] || SPARE[[...agents.keys()].filter(n => !AGENT_COLORS[n]).length % SPARE.length]; a = {name, color, rgb: hex(color), state: '', stateT: 0, last: '', lastT: 0, workT: 0, doneT: 0, evT: 0}; agents.set(name, a); renderLegend(); }
   return a;
 }
 const DOING = {SEARCH: 'Searching', READ: 'Reading', THINK: 'Thinking', EDIT: 'Editing', RUN: 'Running a tool', ANSWER: 'Answered'};
@@ -158,6 +158,7 @@ bus.on(e => {
   if (e.type === 'reload') return;
   lastEvent = performance.now();
   const a = agentInfo(e.agent);
+  coreEvent(a, e);
   if (e.type === 'activity') {
     a.state = e.activity; a.stateT = lastEvent;
     if (e.activity === 'SEARCH') addHistory({agent: e.agent, kind: 'search', name: 'the vault'});
@@ -183,8 +184,8 @@ function renderAgents() {
   const box = $('agents');
   if (!agents.size) return;
   box.replaceChildren(...[...agents.values()].map(a => {
-    const idle = !a.stateT || a.state === 'ANSWER' && performance.now() - a.stateT > 5000 || performance.now() - a.stateT > 120000;
-    const what = idle ? 'Idle' : DOING[a.state] || a.state;
+    const now = performance.now(), idle = a.state === 'ANSWER' ? now - a.stateT > 3000 : agentLevel(a, now) === 0;
+    const what = idle ? 'Idle' : DOING[a.state] || a.state || 'Working';
     return el('div', {className: 'agent'}, el('i', {className: 'dot', style: 'color:' + a.color}), el('b', {textContent: a.name}),
       el('time', {textContent: ago(Math.max(a.stateT, a.lastT))}), el('small', {textContent: what + (a.last ? ' · ' + a.last : '')}));
   }));
@@ -214,6 +215,25 @@ setInterval(() => {
   renderAgents(); renderHistory();
   if (sel >= 0 && !$('details').hidden) $('dLast').textContent = lastText(G.nodes[sel].path);
 }, 1000);
+
+// ---------- the core: glows while any AI is working, from real events only. An agent works from its
+// first event until ANSWER (Claude Code's Stop hook); after a minute of silence the glow fades out over
+// four more, so a session that was interrupted without a Stop does not glow forever.
+const HOLD = 60000, FADE = 240000;
+const core = {lvl: 0, rgb: [.23, .72, 1], tint: [1, .76, .24], tintA: 0, beat: 0, pulses: []};
+function agentLevel(a, now) {
+  if (!a.workT || a.doneT >= a.workT) return 0;
+  const s = now - a.evT; return s < HOLD ? 1 : Math.max(0, 1 - (s - HOLD) / FADE);
+}
+function corePulse(str, rgb) { core.pulses.push({age: 0, str, rgb}); if (core.pulses.length > 4) core.pulses.shift(); core.beat = Math.min(1.5, core.beat + str * .6); }
+function coreEvent(a, e) {
+  const now = lastEvent, resting = [...agents.values()].every(b => agentLevel(b, now) === 0);
+  a.evT = now;
+  if (e.type === 'activity' && e.activity === 'ANSWER') { a.doneT = now; corePulse(1, a.rgb.map(c => c * .5 + .5)); return; }
+  a.workT = now;
+  if (resting) corePulse(1.1, a.rgb); // ignition
+  else if (e.type === 'activity') corePulse(.3, a.rgb);
+}
 
 // ---------- graph and layout (once per graph or layout change, never per frame)
 function rng(seed) { let a = seed >>> 0 || 1; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -330,22 +350,24 @@ function buildGraph(d) {
   for (let i = 0; i < N; i++) { const p = adj[i].length ? PAL[comm.id[i] % PAL.length] : [.3, .42, .75], k = adj[i].length ? .5 + .5 * Math.min(1, adj[i].length / 10) : .45; for (let q = 0; q < 3; q++) rest[i * 3 + q] = p[q] * k; }
   return {nodes, N, links, adj, comm, base, cx, size, rest, shapes: {}, struct: {}, vault: d.vault, byPath: new Map(nodes.map((n, i) => [n.path, i])), big: comm.sizes.filter(s => s > 2).length};
 }
+// brain: the brainstem; tree: the root crown; flat: the middle of the board, like a chip; others: the centre
+const CORE = {brain: [0, -.68, -.31, .075], sphere: [0, 0, 0, .12], galaxy: [0, 0, 0, .1], network: [0, 0, 0, .09], hollow: [0, 0, 0, .13], core: [0, 0, 0, .12], helix: [0, 0, 0, .085], cube: [0, 0, 0, .09], torus: [0, 0, 0, .14], tree: [0, -.81, 0, .075], flat: [0, .02, 0, .1]};
 function shapePos(shape) {
   if (G.shapes[shape]) return G.shapes[shape];
   const {N, base, comm, cx, size} = G, out = new Float32Array(rows * 4096);
-  if (STRUCT.includes(shape)) { placeOnStructure(shape, out); return G.shapes[shape] = out; }
+  if (STRUCT.includes(shape)) { placeOnStructure(shape, out); out.set(CORE[shape], N * 4); return G.shapes[shape] = out; }
   for (let i = 0; i < N; i++) {
     let x = base[i * 3], y = base[i * 3 + 1], z = base[i * 3 + 2];
     const r = Math.hypot(x, y, z) || 1e-4, dx = x / r, dy = y / r, dz = z / r, rank = Math.min(1, r);
     if (shape === 'brain') {
-      const R = brainR(dx, dy, dz) * (.28 + .7 * Math.pow(rank, .6)), side = cx[comm.id[i]] < 0 ? -1 : 1;
+      const R = brainR(dx, dy, dz) * (.36 + .62 * Math.pow(rank, .45)), side = cx[comm.id[i]] < 0 ? -1 : 1;
       x = side * (Math.abs(dx * R) * .93 + .055); y = dy * R; z = dz * R;
     } else if (shape === 'sphere') { const R = .5 + .48 * Math.sqrt(rank); x = dx * R; y = dy * R; z = dz * R; }
     else if (shape === 'galaxy') { const rr = Math.hypot(x, z), a = Math.atan2(z, x) + rr * 2.4; x = Math.cos(a) * rr * 1.25; z = Math.sin(a) * rr * 1.25; y *= .16 * (1.3 - Math.min(rr, 1)); }
     else { x *= 1.05; y *= 1.05; z *= 1.05; }
     out.set([x, y, z, size[i]], i * 4);
   }
-  relax(out, shape);
+  relax(out, shape); out.set(CORE[shape], N * 4);
   return G.shapes[shape] = out;
 }
 // Spread notes through the shape: neighbours push apart, linked notes stay close, nothing leaves the shape.
@@ -392,7 +414,8 @@ const FIT = {hollow: [1, 1, 1, 0], core: [1.1, .25, 1.1, 0], helix: [.5, .9, .5,
 function structure(shape) { // points along the form: [x, y, z, tag]; tag is the tree limb
   if (G.struct[shape]) return G.struct[shape];
   const rand = rng(13), P = [], N = G.N, k = Math.max(1, Math.sqrt(N * 1.5 / 2500));
-  const pt = (x, y, z, tag = -1) => { P.push([x, y, z, tag]); }, jit = a => (rand() - .5) * a, n = c => Math.max(2, Math.round(c * k));
+  const sc = shape === 'tree' ? .85 : 1; // the tree is shrunk a little so its roots and core stay in view
+  const pt = (x, y, z, tag = -1) => { P.push([x * sc, y * sc, z * sc, tag]); }, jit = a => (rand() - .5) * a, n = c => Math.max(2, Math.round(c * k));
   const line = (a, b, c, tag) => { for (let i = 0; i <= c; i++) pt(a[0] + (b[0] - a[0]) * i / c, a[1] + (b[1] - a[1]) * i / c, a[2] + (b[2] - a[2]) * i / c, tag); };
   if (shape === 'hollow') {
     const M = Math.max(2500, Math.round(N * 1.5));
@@ -431,7 +454,7 @@ function structure(shape) { // points along the form: [x, y, z, tag]; tag is the
       branch([0, -.35 - t * .1, 0], end, n(26), f, 2);
       for (let c = 0; c < 14; c++) { const s = .35 + rand() * .65, from = [end[0] * s, -.4 + (end[1] + .4) * s, end[2] * s]; branch(from, [from[0] + jit(.55), from[1] + rand() * .32, from[2] + jit(.55)], n(12), f, 2); }
       const label = names.filter((_, i) => i % count === f).join(', ');
-      if (label) tips.push({p: [end[0], end[1] + .1, end[2]], label: label.slice(0, 28)});
+      if (label) tips.push({p: [end[0] * sc, (end[1] + .1) * sc, end[2] * sc], label: label.slice(0, 28)});
     }
     G.tree = {names, count, tips};
   } else if (shape === 'flat') { // circuit-board web, lying flat
@@ -467,10 +490,16 @@ function placeOnStructure(shape, out) {
   }
 }
 function structShell(shape, count) {
-  const P = structure(shape), rand = rng(17), out = new Float32Array(count * 4);
-  for (let i = 0; i < count; i++) {
-    const q = P[count <= P.length ? Math.floor(i * P.length / count) : i % P.length], j = i < P.length ? 0 : .02;
+  const P = structure(shape), rand = rng(17), out = new Float32Array(count * 4), roots = shape === 'tree' ? Math.round(count * .12) : 0, M = count - roots;
+  for (let i = 0; i < M; i++) {
+    const q = P[M <= P.length ? Math.floor(i * P.length / M) : i % P.length], j = i < P.length ? 0 : .02;
     out.set([q[0] + (rand() - .5) * j, q[1] + (rand() - .5) * j, q[2] + (rand() - .5) * j, .3 + .7 * rand() ** 2], i * 4);
+  }
+  for (let i = 0; i < roots; i++) { // roots spreading from the base of the trunk, where the core sits
+    const r = i % 7, a = r * .8976 + Math.sin(r * 3.1) * .3, t = rand(), L = .3 + .2 * h1(r + 1);
+    let x = Math.cos(a) * L * t, z = Math.sin(a) * L * t, y = -1 - .1 * Math.sqrt(t) + .02 * Math.sin(t * 7 + r);
+    if (rand() < .3) { const b = a + (rand() - .5) * 1.4, l = rand() * .12 * t; x += Math.cos(b) * l; z += Math.sin(b) * l; y -= l * .4; }
+    out.set([x * .85 + (rand() - .5) * .012, y * .85 + (rand() - .5) * .012, z * .85 + (rand() - .5) * .012, .35 + .6 * rand()], (M + i) * 4);
   }
   return out;
 }
@@ -501,6 +530,34 @@ function shellPoints(shape, count) {
       if (shape === 'brain') x = Math.sign(x) * (Math.abs(x) * .93 + .055);
     }
     out.set([x, y, z, .15 + .85 * rand() ** 2], i * 4);
+  }
+  return out;
+}
+// What glows while an AI works, in place of the orb: the brainstem, or the tree's roots and trunk.
+// Points [x, y, z, 2 + flow + 10 * near]: flow runs from 0 at the bottom to 1 at the top, near from 0 at the edge to 7 on the axis;
+// near 9 marks a soft haze sprite on the axis, which gives the stem a glowing body.
+const GLOW = {brain: {n: 4000, seg: [[0, -1.03, -.366], [0, -.42, -.276]]}, tree: {n: 3000, seg: [[0, -.85, 0], [0, -.36, 0]]}};
+function glowPoints(shape, count) {
+  const tubes = []; // each: points along its axis [x, y, z, radius, flow], bottom to top
+  if (shape === 'brain') // v1's stem in its profile (u, v, radius): the medulla, up through the pons, into the middle of the brain
+    tubes.push([[.385, .95, .06], [.36, .8, .075], [.335, .64, .1], [.31, .47, .12], [.29, .3, .095], [.275, .14, .065]].map(([u, v, r], j, a) => [0, -(v + .14) * .95, -u * .95, r, j / (a.length - 1)]));
+  else {
+    for (let r = 0; r < 7; r++) { // the roots of structShell, tip to crown
+      const a = r * .8976 + Math.sin(r * 3.1) * .3, L = .3 + .2 * h1(r + 1), axis = [];
+      for (let j = 8; j >= 0; j--) { const t = j / 8; axis.push([Math.cos(a) * L * t * .85, (-1 - .1 * Math.sqrt(t) + .02 * Math.sin(t * 7 + r)) * .85, Math.sin(a) * L * t * .85, (.008 + .03 * (1 - t)) * .85, .3 * (1 - t)]); }
+      tubes.push(axis);
+    }
+    tubes.push([0, .25, .5, .75, 1].map(t => [0, (-1 + .65 * t) * .85, 0, (.045 + .055 * (1 - t) ** 2) * .85, .3 + .7 * t])); // the trunk
+  }
+  const segs = [], cum = []; let tot = 0; // pieces of the tubes, picked by volume so the points fill them evenly
+  for (const T of tubes) for (let j = 1; j < T.length; j++) { const a = T[j - 1], b = T[j]; segs.push([a, b]); cum.push(tot += Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * ((a[3] + b[3]) / 2) ** 2); }
+  const rand = rng(23), out = new Float32Array(count * 4);
+  for (let i = 0; i < count; i++) {
+    const w = rand() * tot; let k = 0; while (cum[k] < w) k++;
+    const [a, b] = segs[k], t = rand(), q = [0, 1, 2, 3, 4].map(j => a[j] + (b[j] - a[j]) * t);
+    let x, y, z, l; do { x = rand() * 2 - 1; y = rand() * 2 - 1; z = rand() * 2 - 1; l = Math.hypot(x, y, z); } while (l > 1 || l < .01);
+    const haze = i % 14 === 0, d = haze ? rand() * .2 : i % 3 ? Math.cbrt(rand()) : rand() * .35, m = d * q[3] / l; // a third packed near the axis: a hot core
+    out.set([q[0] + x * m, q[1] + y * m, q[2] + z * m, 2 + Math.min(q[4], .999) + 10 * (haze ? 9 : Math.round(7 * (1 - d)))], i * 4);
   }
   return out;
 }
@@ -542,7 +599,7 @@ const maxPt = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1];
 const COMMON = `#version 300 es
 precision highp float;precision highp int;
 uniform sampler2D uPosA,uPosB,uState,uAux;uniform mat4 uVP;
-uniform float uMorph,uTime,uDrift,uPx,uFocal,uDof,uDpr,uMaxPt,uGlow,uDe;uniform vec2 uRes;
+uniform float uMorph,uTime,uDrift,uPx,uFocal,uDof,uDpr,uMaxPt,uGlow,uDe;uniform vec2 uRes;uniform vec4 uCore;uniform vec3 uCoreCol;
 ivec2 tc(int i){return ivec2(i&1023,i>>10);}
 float h1(float n){return fract(sin(n*12.9898+.731)*43758.5453);}
 vec4 nodeP(int i){vec4 p=mix(texelFetch(uPosA,tc(i),0),texelFetch(uPosB,tc(i),0),uMorph);float s=h1(float(i));
@@ -550,6 +607,7 @@ vec4 nodeP(int i){vec4 p=mix(texelFetch(uPosA,tc(i),0),texelFetch(uPosB,tc(i),0)
 vec3 ctrlP(vec3 a,vec3 b,float s){vec3 m=(a+b)*.5,d=b-a,n=cross(d,vec3(sin(s*31.),cos(s*17.),.43));float l=length(n);n=l>1e-6?n/l:vec3(0,1,0);return m*.86+n*length(d)*(.1+.14*fract(s*7.31));}
 vec3 bez(vec3 a,vec3 c,vec3 b,float t){return mix(mix(a,c,t),mix(c,b,t),t);}
 float coc(float z){return uDof*abs(z-uFocal)/z*uPx;}
+vec3 coreL(vec3 p){vec3 d=p-uCore.xyz;return uCoreCol*uCore.w/(1.+dot(d,d)*9.);} // light from the core
 `;
 const POINT_FS = `#version 300 es
 precision highp float;in vec3 vCol;in float vS;out vec4 o;
@@ -558,13 +616,15 @@ const FULL_VS = `#version 300 es
 out vec2 vUv;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);vUv=p*.5+.5;gl_Position=vec4(p,0,1);}`;
 const SRC = {
   node: [COMMON + `layout(location=0) in vec2 aC;layout(location=1) in float aI;
-out vec2 vUv;out vec3 vRest,vAct;out float vEmb,vA,vK,vSeed;
+out vec2 vUv,vE;out vec3 vRest,vAct,vCL,vLd;out float vEmb,vA,vK,vSeed;
 void main(){int i=int(aI+.5);vSeed=h1(float(i));vec4 p=nodeP(i),st=texelFetch(uState,tc(i),0),ax=texelFetch(uAux,tc(i),0);
  vec4 c=uVP*vec4(p.xyz,1.);float z=max(c.w,.05),r=max(p.w*uPx/z,.6),heat=max(st.r,max(st.g,st.b)),blur=coc(z);
  float R=max(r*(3.4+3.*min(heat,2.)),r+blur)+2.;
- c.xy+=aC*R*2./uRes*c.w;vUv=aC*R/r;vK=clamp(r/(r+blur),.1,1.);vRest=ax.rgb;vAct=st.rgb;vEmb=st.a;vA=ax.a;gl_Position=c;}`,
+ vec4 cc=uVP*vec4(uCore.xyz,1.);vec2 sd=(cc.xy/max(cc.w,.05)-c.xy/z)*uRes;vec3 dw=uCore.xyz-p.xyz;
+ vCL=uCoreCol*uCore.w/(1.+dot(dw,dw)*9.);vLd=normalize(vec3(sd/(length(sd)+1e-3)*.85,clamp((z-cc.w)*2.5,-1.,1.)));
+ c.xy+=aC*R*2./uRes*c.w;vUv=aC*R/r;vE=aC;vK=clamp(r/(r+blur),.1,1.);vRest=ax.rgb;vAct=st.rgb;vEmb=st.a;vA=ax.a;gl_Position=c;}`,
   `#version 300 es
-precision highp float;in vec2 vUv;in vec3 vRest,vAct;in float vEmb,vA,vK,vSeed;out vec4 o;uniform float uGlow;
+precision highp float;in vec2 vUv,vE;in vec3 vRest,vAct,vCL,vLd;in float vEmb,vA,vK,vSeed;out vec4 o;uniform float uGlow;
 float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
 void main(){vec2 uv=vUv*vK;float d=length(uv),soft=.1+(1.-vK)*.9,body=1.-smoothstep(1.-soft,1.+soft,d),z=sqrt(max(0.,1.-d*d));
@@ -574,13 +634,19 @@ void main(){vec2 uv=vUv*vK;float d=length(uv),soft=.1+(1.-vK)*.9,body=1.-smooths
  c+=(vRest*.28+vAct*1.2+emb*1.1)*exp(-d*d*9.);
  c+=(vAct*2.+emb*1.6+vRest*.12)*spk*1.5;
  c+=(vRest*.016+vAct*.35+emb*.07)*exp(-d*1.4)*(.4+uGlow);
+ float cl=max(0.,dot(n,vLd))*body,cr=pow(1.-z,2.)*body*max(0.,dot(uv/(d+1e-4),vLd.xy));
+ c+=vCL*(cl*(.3+.4*tx)+cr*.9+exp(-d*d*3.)*.05);
+ float hh=max(vAct.r,max(vAct.g,vAct.b));
+ if(hh>.12){vec2 w=uv,r4=vec2(w.x+w.y,w.x-w.y)*.7071;
+  float g=exp(-abs(w.y)*10.)*exp(-abs(w.x)*.5)+exp(-abs(w.x)*10.)*exp(-abs(w.y)*.5)+.3*(exp(-abs(r4.y)*12.)*exp(-abs(r4.x)*.9)+exp(-abs(r4.x)*12.)*exp(-abs(r4.y)*.9));
+  c+=vAct*g*smoothstep(.12,1.,hh)*.45*smoothstep(1.,.55,max(abs(vE.x),abs(vE.y)));}
  o=vec4(c*vA*vK*vK,1.);}`],
   lines: [COMMON + `layout(location=0) in vec3 aE;uniform float uSeg;out vec3 vCol;
 void main(){int ia=int(aE.x+.5),ib=int(aE.y+.5),v=gl_VertexID;float t=float(v/2+v%2)/uSeg;
  vec4 A=nodeP(ia),B=nodeP(ib);vec3 p=bez(A.xyz,ctrlP(A.xyz,B.xyz,aE.z),B.xyz,t);
  vec4 sa=texelFetch(uState,tc(ia),0),sb=texelFetch(uState,tc(ib),0),xa=texelFetch(uAux,tc(ia),0),xb=texelFetch(uAux,tc(ib),0);
  vec4 c=uVP*vec4(p,1.);float z=max(c.w,.05);vec3 act=sa.rgb*exp(-t*2.2)+sb.rgb*exp(-(1.-t)*2.2);
- vCol=(mix(xa.rgb,xb.rgb,t)*.13*uDe+act*.8)*min(xa.a,xb.a)/(1.+coc(z)*.25);gl_Position=c;}`,
+ vCol=(mix(xa.rgb,xb.rgb,t)*.13*uDe+act*.8+coreL(p)*.2)*min(xa.a,xb.a)/(1.+coc(z)*.25);gl_Position=c;}`,
   `#version 300 es
 precision highp float;in vec3 vCol;out vec4 o;void main(){o=vec4(vCol,1.);}`],
   beads: [COMMON + `layout(location=0) in vec3 aE;uniform float uBeads;out vec3 vCol;out float vS;
@@ -591,24 +657,32 @@ void main(){int ia=int(aE.x+.5),ib=int(aE.y+.5);float k=float(gl_VertexID),s=aE.
  vec4 c=uVP*vec4(p,1.);float z=max(c.w,.05),sh=.45+.55*pow(.5+.5*sin(t*14.-uTime*1.4*uDrift+s*40.),3.);
  vec3 act=sa.rgb*exp(-t*2.2)+sb.rgb*exp(-(1.-t)*2.2);
  float base=(.55+.5*h1(s*7.+k))*uDpr,sz=base+coc(z);vS=base/sz;
- vCol=(mix(xa.rgb,xb.rgb,t)*.42*sh*uDe+act*1.2)*min(xa.a,xb.a)*vS*vS;gl_PointSize=min(sz*2.,uMaxPt);gl_Position=c;}`, POINT_FS],
+ vCol=(mix(xa.rgb,xb.rgb,t)*.42*sh*uDe+act*1.2+coreL(p)*.3*sh)*min(xa.a,xb.a)*vS*vS;gl_PointSize=min(sz*2.,uMaxPt);gl_Position=c;}`, POINT_FS],
   dend: [COMMON + `layout(location=0) in float aI;uniform float uL;out vec3 vCol;out float vS;
 void main(){int i=int(aI+.5),L=int(uL),v=gl_VertexID,b=v/L,s=v-b*L;float f=(float(s)+1.)/uL;
  vec4 P=nodeP(i),st=texelFetch(uState,tc(i),0),ax=texelFetch(uAux,tc(i),0);float sd=h1(float(i)*3.17+float(b)*7.31);
  vec3 dir=normalize(vec3(h1(sd*11.),h1(sd*23.),h1(sd*37.))-.5+vec3(1e-3)),bend=normalize(cross(dir,vec3(.31,.95,.17)))*(h1(sd*53.)-.5)*1.6;
  float len=P.w*(5.+7.*h1(sd*71.));vec3 p=P.xyz+(dir*f+bend*f*f)*len+bend*uDrift*.15*P.w*sin(uTime*1.1+sd*30.)*f;
  vec4 c=uVP*vec4(p,1.);float z=max(c.w,.05),fall=1.-f*.85,r=P.w*uPx/z,base=max(.45,.07*r*fall+.4)*uDpr,sz=base+coc(z);vS=base/sz;
- vCol=(ax.rgb*.75*fall+st.rgb*1.5*fall*fall+vec3(1.,.5,.12)*st.a*.5*fall)*ax.a*vS*vS*min(1.,r*.25);gl_PointSize=min(sz*2.,uMaxPt);gl_Position=c;}`, POINT_FS],
-  shell: [COMMON + `layout(location=0) in vec4 aP;uniform float uShellA,uShellK;out vec3 vCol;out float vS;
+ vCol=(ax.rgb*.75*fall+st.rgb*1.5*fall*fall+vec3(1.,.5,.12)*st.a*.5*fall+coreL(p)*.3*fall)*ax.a*vS*vS*min(1.,r*.25);gl_PointSize=min(sz*2.,uMaxPt);gl_Position=c;}`, POINT_FS],
+  shell: [COMMON + `layout(location=0) in vec4 aP;uniform float uShellA,uShellK;uniform vec4 uPu[4];out vec3 vCol;out float vS;
 void main(){float s=h1(float(gl_VertexID)*.37);vec3 p=aP.xyz+uDrift*.01*vec3(sin(uTime*.3+s*50.),sin(uTime*.23+s*70.),sin(uTime*.27+s*20.));
- vec4 c=uVP*vec4(p,1.);float z=max(c.w,.05),base=(.45+.5*aP.w)*uDpr*(.7+.5*uShellK),sz=base+coc(z);vS=base/sz;
- vCol=vec3(.14,.36,1.)*uShellK*aP.w*(.65+.35*sin(uTime*(.6+s*2.)*uDrift+s*60.))*uShellA*vS*vS;gl_PointSize=min(sz*2.,uMaxPt);gl_Position=c;}`, POINT_FS],
+ vec4 c=uVP*vec4(p,1.);float z=max(c.w,.05);
+ if(aP.w>1.5){float L=uCore.w;if(L<.003){gl_Position=vec4(0.,0.,-2.,1.);gl_PointSize=1.;vCol=vec3(0.);vS=1.;return;} // glowing stem: nothing at rest
+  float k=floor((aP.w-2.)/10.),f=aP.w-2.-k*10.,ax=k/7.,fl=pow(.5+.5*sin(f*18.-uTime*4.*uDrift+s*1.2),5.),pw=0.;
+  for(int j=0;j<4;j++){vec4 q=uPu[j];if(q.x>=0.)pw+=q.y*exp(-pow((f-q.x*1.6)/.06,2.))*max(0.,1.-q.x/1.2);}
+  float b=(L*(.4+3.*ax*ax+3.5*fl*(.25+.75*ax))+pw*9.*(.5+.5*ax))*(.75+.25*sin(uTime*(1.3+s*3.)*uDrift+s*70.))*smoothstep(1.,.72,f);
+  if(k>8.5){vS=1.;vCol=uCoreCol*(L*(.05+.06*fl)+pw*.3)*smoothstep(1.,.72,f)*uShellA;gl_PointSize=min(.17*uPx/z,uMaxPt);gl_Position=c;return;} // haze
+  float gb=(.9+1.4*ax*ax)*uDpr,gz=gb+coc(z);vS=gb/gz;
+  vCol=mix(uCoreCol,vec3(1.),.5*ax*ax*min(1.,fl+pw))*b*uShellA*vS*vS;gl_PointSize=min(gz*2.,uMaxPt);gl_Position=c;return;}
+ float base=(.45+.5*aP.w)*uDpr*(.7+.5*uShellK),sz=base+coc(z);vS=base/sz;
+ vCol=(vec3(.14,.36,1.)*uShellK*aP.w*(.65+.35*sin(uTime*(.6+s*2.)*uDrift+s*60.))+coreL(p)*(.16+.3*aP.w))*uShellA*vS*vS;gl_PointSize=min(sz*2.,uMaxPt);gl_Position=c;}`, POINT_FS],
   dust: [COMMON + `layout(location=0) in vec4 aP;out vec3 vCol;out float vS;
 void main(){float s=aP.w;vec3 p=aP.xyz+uDrift*.12*vec3(sin(uTime*.04+s*31.),sin(uTime*.03+s*17.),cos(uTime*.035+s*23.));
  vec4 c=uVP*vec4(p,1.);float z=max(c.w,.05),big=step(.93,s);
  vec3 col=s>.985?vec3(1.,.5,.18):s>.965?vec3(.6,.32,1.):vec3(.22,.45,1.);
  float base=(.5+big*2.2+h1(s*9.)*.6)*uDpr,sz=base+coc(z)*1.3;vS=base/sz;
- vCol=col*(.1+big*.22)*(.6+.4*sin(uTime*(.5+s)*uDrift+s*90.))*pow(vS,1.1);gl_PointSize=min(sz*2.,uMaxPt);gl_Position=c;}`, POINT_FS],
+ vCol=(col*(.1+big*.22)*(.6+.4*sin(uTime*(.5+s)*uDrift+s*90.))+coreL(p)*.06)*pow(vS,1.1);gl_PointSize=min(sz*2.,uMaxPt);gl_Position=c;}`, POINT_FS],
   fx: [COMMON + `layout(location=0) in vec2 aC;layout(location=1) in vec4 aA;layout(location=2) in vec4 aB;layout(location=3) in vec4 aCol;
 out vec2 vUv;out vec4 vCol;out float vT;
 void main(){int ia=int(aA.x+.5),ib=int(aA.y+.5);vec4 A=nodeP(ia);vec3 p;bool ring=aB.y>.5&&aB.y<1.5;
@@ -619,6 +693,51 @@ void main(){int ia=int(aA.x+.5),ib=int(aA.y+.5);vec4 A=nodeP(ia);vec3 p;bool rin
   `#version 300 es
 precision highp float;in vec2 vUv;in vec4 vCol;in float vT;out vec4 o;
 void main(){float d=length(vUv);if(d>1.)discard;float a=vT<.5?exp(-d*d*12.)*1.8+exp(-d*3.5)*.45:vT<1.5?exp(-pow((d-.78)/.08,2.))*.9+exp(-d*d*3.)*.05:exp(-d*d*18.)*2.;o=vec4(vCol.rgb*vCol.a*a,1.);}`],
+  core: [COMMON + `layout(location=0) in vec2 aC;uniform float uCR,uSpan;out vec2 vUv;
+void main(){vec4 c=uVP*vec4(uCore.xyz,1.);float z=max(c.w,.05),r=uCR*uPx/z;c.xy+=aC*r*uSpan*2./uRes*c.w;vUv=aC*uSpan;gl_Position=c;}`,
+  `#version 300 es
+precision highp float;in vec2 vUv;out vec4 o;uniform vec3 uCoreCol;uniform float uTime,uLvl,uBeat,uSpan,uDrift;
+float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+ return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fb(vec3 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n3(p);p=p*2.03+vec3(3.1,1.7,5.3);a*=.5;}return s;}
+void main(){vec2 q=vUv;float r=length(q),L=uLvl,t=uTime*uDrift,B=uBeat,w=smoothstep(0.,.08,L);vec3 base=uCoreCol,hot=mix(base,vec3(1.),.4);
+ if(r>uSpan)discard;vec3 col=vec3(0);
+ if(r<1.){float z=sqrt(1.-r*r),sp=t*(.12+.45*L);vec3 n=vec3(q,z),m=vec3(n.x*cos(sp)-n.z*sin(sp),n.y,n.x*sin(sp)+n.z*cos(sp));
+  float w=fb(m*2.2+vec3(0.,t*.25,0.)),pl=fb(m*3.2+w*2.2+vec3(t*(.15+.5*L),0.,0.)),pl2=fb(m*6.5-w*1.5+vec3(0.,0.,t*.4));
+  float fil=pow(1.-abs(pl*2.-1.),7.)+.5*pow(1.-abs(pl2*2.-1.),9.); // ridged noise: thin bright plasma filaments
+  vec3 sph=(base*.16+base*fil*1.5+hot*pow(fil,3.)*1.3)*(.55+1.1*pow(1.-z,1.6))+hot*exp(-pow((1.-r)*16.,2.))*1.2;
+  col+=sph*smoothstep(1.,.97,r)*(.05*w+.9*L)*(1.+.4*B);}
+ float a=atan(q.y,q.x),st=fb(vec3(cos(a)*2.2,sin(a)*2.2,r*1.4-t*(.3+.9*L)));
+ col+=base*pow(st,3.)*5.*exp(-max(r-1.,0.)*(2.6-1.2*L))*smoothstep(.9,1.05,r)*(.8*L+.25*B);
+ col+=hot*exp(-r*r*22.)*(.15*w+1.8*L)*(1.+B);
+ col+=base*(exp(-r*1.2)*.09+exp(-r*r*.8)*.07)*(.04*w+L*(.9+.6*B));
+ o=vec4(col*smoothstep(uSpan,uSpan*.7,r),1.);}`],
+  corefx: [COMMON + `uniform float uCR,uLvl;uniform vec4 uPu[4];uniform vec3 uPuC[4];out vec3 vCol;out float vS;
+const int RP=200,AP=1400,SP=420;
+void main(){int v=gl_VertexID;float L=uLvl,b=0.,sz=.8;vec3 p=uCore.xyz,col=uCoreCol;
+ if(v<3*RP){int j=v/RP;float fj=float(j),k=float(v-j*RP)/float(RP);
+  vec3 ax=normalize(vec3(sin(fj*2.1+.4),cos(fj*1.3),sin(fj*3.7+1.))),e1=normalize(cross(ax,vec3(.3,1.,.2))),e2=cross(ax,e1);
+  float a=k*6.2832+uTime*(.15+.6*L)*(j==1?-1.:1.)*uDrift;p+=(e1*cos(a)+e2*sin(a))*uCR*(1.8+.6*fj);
+  float dash=smoothstep(.3,.8,.5+.5*sin(k*6.2832*(7.+fj*4.)+fj)),run=exp(-pow((fract(k-uTime*(.1+.07*fj)*uDrift)-.5)*14.,2.));
+  b=L*(.32*dash+2.2*run);sz=1.+run;
+ }else if(v<3*RP+AP){float s=float(v-3*RP),ph=fract(uTime*(.05+.08*h1(s*1.7))*(.4+L)*uDrift+h1(s*3.1));
+  vec3 e1=normalize(vec3(h1(s*5.3),h1(s*7.1),h1(s*9.7))-.5+1e-3),e2=normalize(cross(e1,vec3(h1(s*2.3)-.5,1.,h1(s*4.1)-.5)));
+  float rr=uCR*(1.15+6.5*pow(1.-ph,1.6)),a=h1(s)*6.2832+ph*(5.+4.*h1(s*6.));
+  p+=(e1*cos(a)+e2*sin(a))*rr;b=L*smoothstep(0.,.3,ph)*(.05+.8*ph*ph*ph);sz=.55+.7*ph;col=mix(col,vec3(1.),ph*.5);
+ }else{int w=v-3*RP-AP,sh=w/SP;float k=float(w-sh*SP);vec4 pu=uPu[sh];
+  float y=1.-2.*(k+.5)/float(SP),q=sqrt(1.-y*y),a=k*2.39996,f=pu.x/1.5;
+  p+=vec3(cos(a)*q,y,sin(a)*q)*uCR*(1.1+pu.x*11.);
+  b=pu.y*pow(max(0.,1.-f),1.6)*(.35+.65*h1(k*7.3))*step(0.,pu.x)*step(f,1.)*1.3;col=uPuC[sh];sz=1.1;}
+ vec4 c=uVP*vec4(p,1.);float z=max(c.w,.05),base=sz*uDpr,s2=base+coc(z);vS=base/s2;
+ vCol=col*b*vS*vS;gl_PointSize=min(s2*2.,uMaxPt);gl_Position=b>0.?c:vec4(2.,2.,2.,1.);}`, POINT_FS],
+  rays: [FULL_VS, `#version 300 es
+precision highp float;in vec2 vUv;out vec4 o;uniform sampler2D uT;uniform vec2 uC,uAsp;uniform float uAmt,uRad,uTime;
+void main(){vec2 dd=(vUv-uC)*uAsp;float an=atan(dd.y,dd.x); // shafts: brightness varies by angle around the core, turning slowly
+ float sh=.12+.7*pow(.5+.5*sin(an*11.+sin(an*3.+uTime*.05)*2.+uTime*.04),3.)+.45*pow(.5+.5*sin(an*23.-uTime*.07+1.3),6.);
+ vec2 st=(vUv-uC)/48.*.94,uv=vUv-st*fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);vec3 acc=vec3(0);float w=1.;
+ for(int i=0;i<48;i++){uv-=st;vec2 e=(uv-uC)*uAsp;acc+=texture(uT,uv).rgb*exp(-dot(e,e)/(uRad*uRad))*w;w*=.962;}
+ o=vec4(acc*uAmt*sh/48.,1.);}`],
   neb: [FULL_VS, `#version 300 es
 precision highp float;in vec2 vUv;out vec4 o;
 float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -640,8 +759,14 @@ precision highp float;in vec2 vUv;out vec4 o;uniform sampler2D uT;uniform vec2 u
 void main(){vec3 c=(texture(uT,vUv+uTx*vec2(-1,0)).rgb+texture(uT,vUv+uTx*vec2(1,0)).rgb+texture(uT,vUv+uTx*vec2(0,-1)).rgb+texture(uT,vUv+uTx*vec2(0,1)).rgb)*2.;
  c+=texture(uT,vUv+uTx*vec2(-1,-1)).rgb+texture(uT,vUv+uTx*vec2(1,-1)).rgb+texture(uT,vUv+uTx*vec2(-1,1)).rgb+texture(uT,vUv+uTx*vec2(1,1)).rgb+texture(uT,vUv).rgb*4.;o=vec4(c/16.,1.);}`],
   comp: [FULL_VS, `#version 300 es
-precision highp float;in vec2 vUv;out vec4 o;uniform sampler2D uScene,uBloom;uniform float uGlow,uTime,uLv;uniform vec2 uRes;
-void main(){vec3 c=texture(uScene,vUv).rgb+texture(uBloom,vUv).rgb*uGlow*2.2/uLv;
+precision highp float;in vec2 vUv;out vec4 o;uniform sampler2D uScene,uBloom,uRays;uniform float uGlow,uTime,uLv,uRay,uLvl,uHalo;uniform vec2 uRes,uCs;uniform vec4 uSeg;uniform vec3 uCoreCol;
+void main(){vec2 cu=vUv-.5;float ca=dot(cu,cu)*.005*uLvl;
+ vec3 c=vec3(texture(uScene,vUv-cu*ca).r,texture(uScene,vUv).g,texture(uScene,vUv+cu*ca).b)+texture(uBloom,vUv).rgb*uGlow*2.2/uLv*(1.+.25*uLvl);
+ c+=texture(uRays,vUv).rgb*uRay;
+ vec2 sp=(vUv-uSeg.xy)*uRes,sb=(uSeg.zw-uSeg.xy)*uRes;float sd=length(sp-sb*clamp(dot(sp,sb)/max(dot(sb,sb),1e-4),0.,1.));
+ c+=uCoreCol*uLvl*uHalo*(exp(-sd/(uRes.y*.035))*.22+exp(-sd/(uRes.y*.12))*.07); // glow around the stem
+ vec2 dp=(vUv-uCs)*uRes;c+=uCoreCol*uLvl*exp(-abs(dp.y)/(uRes.y*.003))*exp(-abs(dp.x)/(uRes.x*.12))*.18;
+ c*=1.+.05*uLvl;
  c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14);
  c*=1.-smoothstep(.45,1.15,length((vUv-.5)*vec2(uRes.x/uRes.y,1.)))*.6;
  c+=(fract(sin(dot(gl_FragCoord.xy+fract(uTime)*91.,vec2(12.9898,78.233)))*43758.5453)-.5)/128.;o=vec4(clamp(c,0.,1.),1.);}`],
@@ -663,12 +788,12 @@ function uni(p, vals) {
   for (const n in vals) {
     const l = n in p.loc ? p.loc[n] : (p.loc[n] = gl.getUniformLocation(p, n)), v = vals[n];
     if (l === null) continue;
-    if (typeof v === 'number') gl.uniform1f(l, v); else if (v.length === 2) gl.uniform2fv(l, v); else if (v.length === 16) gl.uniformMatrix4fv(l, false, v);
+    if (typeof v === 'number') gl.uniform1f(l, v); else if (v.v4) gl.uniform4fv(l, v.v4); else if (v.v3) gl.uniform3fv(l, v.v3); else if (v.length === 2) gl.uniform2fv(l, v); else if (v.length === 3) gl.uniform3fv(l, v); else if (v.length === 4) gl.uniform4fv(l, v); else if (v.length === 16) gl.uniformMatrix4fv(l, false, v);
   }
 }
 function units(p, map) { gl.useProgram(p); for (const n in map) gl.uniform1i(gl.getUniformLocation(p, n), map[n]); }
-for (const k of ['node', 'lines', 'beads', 'dend', 'shell', 'dust', 'fx']) units(PR[k], {uPosA: 0, uPosB: 1, uState: 2, uAux: 3});
-units(PR.bg, {uNeb: 4}); units(PR.down, {uT: 5}); units(PR.up, {uT: 5}); units(PR.comp, {uScene: 5, uBloom: 6});
+for (const k of ['node', 'lines', 'beads', 'dend', 'shell', 'dust', 'fx', 'core', 'corefx']) units(PR[k], {uPosA: 0, uPosB: 1, uState: 2, uAux: 3});
+units(PR.bg, {uNeb: 4}); units(PR.down, {uT: 5}); units(PR.up, {uT: 5}); units(PR.comp, {uScene: 5, uBloom: 6, uRays: 8}); units(PR.rays, {uT: 5});
 
 function buffer(data, usage = gl.STATIC_DRAW) { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, usage); return b; }
 function vao(attrs) { // attrs: [buffer, location, size, divisor, stride, offset]
@@ -679,7 +804,7 @@ function vao(attrs) { // attrs: [buffer, location, size, divisor, stride, offset
 const quadBuf = buffer(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])), idxBuf = buffer(new Float32Array(1)), edgeBuf = buffer(new Float32Array(3)),
   shellBuf = buffer(new Float32Array(4)), dustBuf = buffer(new Float32Array(4)), MAXFX = 8000, fxData = new Float32Array(MAXFX * 12), fxBuf = buffer(fxData, gl.DYNAMIC_DRAW);
 const V = {node: vao([[quadBuf, 0, 2, 0], [idxBuf, 1, 1, 1]]), edge: vao([[edgeBuf, 0, 3, 1]]), dend: vao([[idxBuf, 0, 1, 1]]), shell: vao([[shellBuf, 0, 4, 0]]), dust: vao([[dustBuf, 0, 4, 0]]),
-  fx: vao([[quadBuf, 0, 2, 0], [fxBuf, 1, 4, 1, 48, 0], [fxBuf, 2, 4, 1, 48, 16], [fxBuf, 3, 4, 1, 48, 32]]), none: gl.createVertexArray()};
+  fx: vao([[quadBuf, 0, 2, 0], [fxBuf, 1, 4, 1, 48, 0], [fxBuf, 2, 4, 1, 48, 16], [fxBuf, 3, 4, 1, 48, 32]]), quad: vao([[quadBuf, 0, 2, 0]]), none: gl.createVertexArray()};
 function tex(filter) { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, filter], [gl.TEXTURE_MAG_FILTER, filter], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; }
 const T = {posA: tex(gl.NEAREST), posB: tex(gl.NEAREST), state: tex(gl.NEAREST), aux: tex(gl.NEAREST)};
 function putTex(t, data, sub) { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t); if (sub) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1024, rows, gl.RGBA, gl.FLOAT, data); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 1024, rows, 0, gl.RGBA, gl.FLOAT, data); }
@@ -695,7 +820,7 @@ function target(w, h) {
 const drop = r => { if (r) { gl.deleteTexture(r.t); gl.deleteFramebuffer(r.f); } };
 const neb = target(512, 320);
 gl.bindFramebuffer(gl.FRAMEBUFFER, neb.f); gl.viewport(0, 0, 512, 320); gl.useProgram(PR.neb); gl.bindVertexArray(V.none); gl.drawArrays(gl.TRIANGLES, 0, 3);
-let scene = null, levels = [], dpr = 1, cssW = 1, cssH = 1, udpr = 1, remPx = 14;
+let scene = null, levels = [], rayT = null, dpr = 1, cssW = 1, cssH = 1, udpr = 1, remPx = 14;
 function resize() {
   cssW = innerWidth; cssH = innerHeight;
   dpr = Math.min(devicePixelRatio || 1, Math.sqrt(QUAL[S.quality].px / (cssW * cssH)));
@@ -705,6 +830,7 @@ function resize() {
   drop(scene); levels.forEach(drop); scene = target(cv.width, cv.height); levels = [];
   let w = cv.width, h = cv.height;
   for (let k = 0; k < QUAL[S.quality].bloom; k++) { w = Math.max(1, w >> 1); h = Math.max(1, h >> 1); levels.push(target(w, h)); }
+  drop(rayT); const rs = levels[Math.min(1, levels.length - 1)]; rayT = target(rs.w, rs.h);
   overlayDirty = true;
 }
 
@@ -712,15 +838,15 @@ function resize() {
 let G = null, rows = 1, posA, posB, morph = 1, shellA = 1, shellN = 0, dustN = 0, beadsN = 0, idleCleared = false;
 let heat, tau, col, ember, fade, fadeT, stateData, auxData, wasHot = false, auxDirty = false, hot = false, overlayDirty = true;
 let sel = -1, hover = -1, focused = false, recent = null;
-const impulses = [], rings = [], born = [];
+const impulses = [], rings = [], born = [], beams = [], BEAM_T = .2, BEAM_LIFE = .9;
 const DLEN = 14;
 function load(d) {
   const oldPaths = G ? new Set(G.nodes.map(n => n.path)) : null, selPath = sel >= 0 ? G.nodes[sel].path : null;
-  G = buildGraph(d); const N = G.N; rows = Math.max(1, Math.ceil(N / 1024));
+  G = buildGraph(d); const N = G.N; rows = Math.max(1, Math.ceil((N + 1) / 1024));
   heat = new Float32Array(N); tau = new Float32Array(N).fill(1); col = new Float32Array(N * 3); ember = new Float32Array(N);
   fade = new Float32Array(N).fill(1); fadeT = new Float32Array(N).fill(1);
   stateData = new Float32Array(rows * 4096); auxData = new Float32Array(rows * 4096);
-  impulses.length = rings.length = born.length = 0; sel = hover = -1; recent = null;
+  impulses.length = rings.length = born.length = beams.length = 0; sel = hover = -1; recent = null;
   gl.bindBuffer(gl.ARRAY_BUFFER, idxBuf); gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from({length: N}, (_, i) => i), gl.STATIC_DRAW);
   const eb = new Float32Array(Math.max(1, G.links.length) * 3); G.links.forEach(([a, b], k) => eb.set([a, b, lseed(k)], k * 3));
   gl.bindBuffer(gl.ARRAY_BUFFER, edgeBuf); gl.bufferData(gl.ARRAY_BUFFER, eb, gl.STATIC_DRAW);
@@ -733,7 +859,9 @@ function load(d) {
 function decor() {
   const q = QUAL[S.quality].part * S.particles, shape = S.shape;
   shellN = Math.round({brain: 16000, sphere: 5000, galaxy: 7500, network: 1500, hollow: 4000, core: 4000, helix: 3500, cube: 3500, torus: 4500, tree: 4500, flat: 3000}[shape] * q);
-  gl.bindBuffer(gl.ARRAY_BUFFER, shellBuf); gl.bufferData(gl.ARRAY_BUFFER, shellPoints(shape, Math.max(shellN, 1)), gl.STATIC_DRAW);
+  const base = shellN ? shellPoints(shape, shellN) : new Float32Array(0), glow = GLOW[shape] ? glowPoints(shape, Math.round(GLOW[shape].n * Math.max(q, .4))) : new Float32Array(0), pts = new Float32Array(base.length + glow.length);
+  pts.set(base); pts.set(glow, base.length); shellN = pts.length / 4;
+  gl.bindBuffer(gl.ARRAY_BUFFER, shellBuf); gl.bufferData(gl.ARRAY_BUFFER, shellN ? pts : new Float32Array(4), gl.STATIC_DRAW);
   dustN = Math.round(2200 * q);
   gl.bindBuffer(gl.ARRAY_BUFFER, dustBuf); gl.bufferData(gl.ARRAY_BUFFER, dustPoints(Math.max(dustN, 1)), gl.STATIC_DRAW);
   beadsN = G.links.length ? Math.min(Math.round(24 * q), Math.floor(300000 / G.links.length)) : 0;
@@ -750,6 +878,8 @@ function setShape(shape) {
   cam.pitchGoal = {brain: .16, sphere: .25, galaxy: .75, network: .2, hollow: .25, core: .85, helix: .12, cube: .42, torus: .6, tree: .1, flat: 1}[shape];
   if (focused && sel >= 0) focusOn(sel);
 }
+function corePos() { const k = G.N * 4, e = ease(morph); return [0, 1, 2, 3].map(q => posA[k + q] + (posB[k + q] - posA[k + q]) * e); }
+function coreScreen([x, y, z]) { const m = VP, w = m[3] * x + m[7] * y + m[11] * z + m[15]; return w < .05 ? null : [(m[0] * x + m[4] * y + m[8] * z + m[12]) / w * .5 + .5, (m[1] * x + m[5] * y + m[9] * z + m[13]) / w * .5 + .5]; }
 function nodePos(i) { // what the vertex shaders compute, for picking and labels
   const e = ease(morph), s = h1(i), dr = reduceMotion ? 0 : .011, k = i * 4;
   return [posA[k] + (posB[k] - posA[k]) * e + dr * Math.sin(tNow * .37 + s * 40), posA[k + 1] + (posB[k + 1] - posA[k + 1]) * e + dr * Math.sin(tNow * .29 + s * 90), posA[k + 2] + (posB[k + 2] - posA[k + 2]) * e + dr * Math.sin(tNow * .31 + s * 17)];
@@ -785,7 +915,15 @@ function arrive(p) {
   if (h.depth === 1) rings.push({i: h.to, age: 0, dur: .8, rgb: p.cas.rgb, size: 5});
   for (const k of p.cas.kids[p.k]) launch(p.cas, k, 0);
 }
-bus.on(e => { if (e.type === 'touch') activate(e.i, e.agent, e.kind); else if (e.type === 'reload') reload(); });
+function strike(i, agent, kind) {
+  if (!G || i < 0 || i >= G.N) return;
+  const rgb = kind === 'read' ? agentRGB(agent) : hex(KIND[kind]);
+  if (kind !== 'read') { core.tint = rgb; core.tintA = 1; }
+  corePulse(kind === 'read' ? .4 : .65, rgb);
+  if (reduceMotion || beams.length > 24) { activate(i, agent, kind); return; }
+  beams.push({i, agent, kind, rgb, t: 0, hit: false, seed: Math.random()});
+}
+bus.on(e => { if (e.type === 'touch') strike(e.i, e.agent, e.kind); else if (e.type === 'reload') reload(); });
 
 // ---------- camera
 const cam = {yaw: 1.15, pitch: .16, dist: 3.3, t: [0, 0, 0], vyaw: 0, vpitch: 0, goalDist: 3.3, goalT: [0, 0, 0], pitchGoal: null};
@@ -821,6 +959,13 @@ function update(dt) {
   if (shellA < 1) shellA = Math.min(1, shellA + dt / 1.6);
   for (let j = impulses.length - 1; j >= 0; j--) { const p = impulses[j]; p.t += dt / p.dur; if (p.t >= 1) { impulses.splice(j, 1); arrive(p); } }
   for (let j = rings.length - 1; j >= 0; j--) if ((rings[j].age += dt) > rings[j].dur) rings.splice(j, 1);
+  const now = performance.now(); let want = 0; const mix = [0, 0, 0];
+  for (const a of agents.values()) { const l = agentLevel(a, now); if (l > 0) { want = Math.max(want, l); for (let q = 0; q < 3; q++) mix[q] += a.rgb[q] * l; } }
+  if (want > 0) { const m = Math.max(...mix); core.rgb = mix.map(c => c / m); }
+  core.lvl += (want - core.lvl) * (1 - Math.exp(-dt / (want > core.lvl ? .35 : 1.6))); if (core.lvl < .001) core.lvl = 0;
+  core.beat *= Math.exp(-dt * 4); core.tintA *= Math.exp(-dt / 1.2);
+  for (let j = core.pulses.length - 1; j >= 0; j--) if ((core.pulses[j].age += dt) > 1.5) core.pulses.splice(j, 1);
+  for (let j = beams.length - 1; j >= 0; j--) { const b = beams[j]; b.t += dt; if (!b.hit && b.t >= BEAM_T) { b.hit = true; activate(b.i, b.agent, b.kind); } if (b.t > BEAM_LIFE) beams.splice(j, 1); }
   hot = false;
   for (let i = 0; i < G.N; i++) {
     if (heat[i] > .003) { heat[i] *= Math.exp(-dt / tau[i]); hot = true; } else heat[i] = 0;
@@ -849,19 +994,28 @@ function buildFx() {
     if (!reduceMotion) for (let j = 0; j < 2; j++) { const u = p.t - Math.random() * .12; if (u > 0) put(a, b, s, at(u), .3, 2, .015 + Math.random() * .025, Math.random() * 100, p.cas.rgb, .8); }
   }
   for (const r of rings) { if (r.age < 0) continue; const f = r.age / r.dur; put(r.i, r.i, 0, 0, 1.5 + ease(f) * r.size, 1, 0, 0, r.rgb, (1 - f) * .9); }
+  for (const b of beams) { // the bolt: a crackling arc from the core (slot N) to the note
+    const head = Math.min(1, b.t / BEAM_T), fa = b.t < BEAM_T ? 1 : Math.max(0, 1 - (b.t - BEAM_T) / (BEAM_LIFE - BEAM_T));
+    for (let j = 0; j <= 48; j++) { const u = j / 48 * head; put(G.N, b.i, b.seed, u, 1.4, 2, reduceMotion ? 0 : .004 + .016 * Math.sin(u * 3.1416), Math.random() * 100, b.rgb, fa * (.45 + .55 * Math.random())); }
+    for (let j = 0; j <= 60; j++) { const u = j / 60 * head; put(G.N, b.i, b.seed, u, .9, 0, 0, 0, b.rgb, fa * .5); }
+    if (head < 1) put(G.N, b.i, b.seed, head, 2.6, 0, 0, 0, b.rgb, 1.2);
+  }
   return n;
 }
 function render() {
   VP = matrices();
   const W = cv.width, H = cv.height, px = H / (2 * Math.tan(FOV / 2));
-  const common = {uVP: VP, uMorph: ease(morph), uTime: tNow, uDrift: reduceMotion ? 0 : 1, uPx: px, uFocal: cam.dist, uDof: S.depth * .014 * (S.quality === 'low' ? .5 : 1), uDpr: dpr, uMaxPt: maxPt, uRes: [W, H], uGlow: S.glow, uDe: clamp(Math.sqrt(800 / Math.max(1, G.links.length)), .2, 1)};
+  const cp = corePos(), ccol = core.rgb.map((c, q) => c + (core.tint[q] - c) * core.tintA * .65), lit = core.lvl * (1 + .45 * core.beat);
+  const common = {uVP: VP, uMorph: ease(morph), uTime: tNow, uDrift: reduceMotion ? 0 : 1, uPx: px, uFocal: cam.dist, uDof: S.depth * .014 * (S.quality === 'low' ? .5 : 1), uDpr: dpr, uMaxPt: maxPt, uRes: [W, H], uGlow: S.glow, uDe: clamp(Math.sqrt(800 / Math.max(1, G.links.length)), .2, 1), uCore: [cp[0], cp[1], cp[2], lit], uCoreCol: ccol};
   [[T.posA, 0], [T.posB, 1], [T.state, 2], [T.aux, 3], [neb.t, 4]].forEach(([t, u]) => { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, t); });
   gl.bindFramebuffer(gl.FRAMEBUFFER, scene.f); gl.viewport(0, 0, W, H);
   gl.disable(gl.BLEND); uni(PR.bg, {uTime: tNow, uRes: [W, H]}); gl.bindVertexArray(V.none); gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
   const N = G.N, E = G.links.length;
   if (dustN) { uni(PR.dust, common); gl.bindVertexArray(V.dust); gl.drawArrays(gl.POINTS, 0, dustN); }
-  if (shellN) { uni(PR.shell, {...common, uShellA: ease(shellA), uShellK: STRUCT.includes(S.shape) ? 1.8 : S.shape === 'brain' ? 2 : 1}); gl.bindVertexArray(V.shell); gl.drawArrays(gl.POINTS, 0, shellN); }
+  const pu = new Float32Array(16).fill(-1), pc = new Float32Array(12), orb = !GLOW[S.shape];
+  core.pulses.forEach((q, k) => { pu[k * 4] = q.age; pu[k * 4 + 1] = q.str; pc.set(q.rgb, k * 3); });
+  if (shellN) { uni(PR.shell, {...common, uShellA: ease(shellA), uShellK: STRUCT.includes(S.shape) ? 1.8 : S.shape === 'brain' ? 2 : 1, uPu: {v4: pu}}); gl.bindVertexArray(V.shell); gl.drawArrays(gl.POINTS, 0, shellN); }
   if (E) {
     uni(PR.lines, {...common, uSeg: 12}); gl.bindVertexArray(V.edge); gl.drawArraysInstanced(gl.LINES, 0, 24, E);
     if (beadsN) { uni(PR.beads, {...common, uBeads: beadsN}); gl.drawArraysInstanced(gl.POINTS, 0, beadsN, E); }
@@ -869,18 +1023,25 @@ function render() {
   const branches = N > 4000 ? 4 : 9;
   uni(PR.dend, {...common, uL: DLEN}); gl.bindVertexArray(V.dend); gl.drawArraysInstanced(gl.POINTS, 0, branches * DLEN, N);
   uni(PR.node, common); gl.bindVertexArray(V.node); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, N);
+  if (orb && (core.lvl > .002 || core.beat > .01)) { uni(PR.core, {...common, uCR: cp[3], uSpan: 6, uLvl: core.lvl, uBeat: core.beat}); gl.bindVertexArray(V.quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+  if (orb && (core.lvl > .002 || core.pulses.length)) {
+    uni(PR.corefx, {...common, uCR: cp[3], uLvl: core.lvl, uPu: {v4: pu}, uPuC: {v3: pc}}); gl.bindVertexArray(V.none); gl.drawArrays(gl.POINTS, 0, 3 * 200 + 1400 + 4 * 420);
+  }
   const fx = buildFx();
   if (fx) { gl.bindBuffer(gl.ARRAY_BUFFER, fxBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, fxData, 0, fx * 12); uni(PR.fx, common); gl.bindVertexArray(V.fx); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, fx); }
   // bloom: blur down a chain of smaller copies, then add them back up
   gl.bindVertexArray(V.none); gl.disable(gl.BLEND); gl.activeTexture(gl.TEXTURE5);
   let src = scene;
   levels.forEach((l, k) => { gl.bindFramebuffer(gl.FRAMEBUFFER, l.f); gl.viewport(0, 0, l.w, l.h); gl.bindTexture(gl.TEXTURE_2D, src.t); uni(PR.down, {uTx: [1 / src.w, 1 / src.h], uTh: k ? 0 : .12}); gl.drawArrays(gl.TRIANGLES, 0, 3); src = l; });
+  // light rays from the core while an AI works: blur the bright parts near the core outward from it
+  const cs = coreScreen(cp), rays = core.lvl > .02 && cs, sg = orb ? [] : GLOW[S.shape].seg.map(coreScreen), seg = cs && sg[0] && sg[1] ? [...sg[0], ...sg[1]] : [...(cs || [.5, .5]), ...(cs || [.5, .5])];
+  if (rays) { gl.bindFramebuffer(gl.FRAMEBUFFER, rayT.f); gl.viewport(0, 0, rayT.w, rayT.h); gl.bindTexture(gl.TEXTURE_2D, levels[Math.min(1, levels.length - 1)].t); uni(PR.rays, {uC: cs, uAsp: [W / H, 1], uAmt: core.lvl * (2.3 + 1.6 * core.beat), uRad: orb ? .07 : .042, uTime: tNow}); gl.drawArrays(gl.TRIANGLES, 0, 3); }
   gl.enable(gl.BLEND);
   for (let k = levels.length - 1; k > 0; k--) { const s = levels[k], d = levels[k - 1]; gl.bindFramebuffer(gl.FRAMEBUFFER, d.f); gl.viewport(0, 0, d.w, d.h); gl.bindTexture(gl.TEXTURE_2D, s.t); uni(PR.up, {uTx: [1 / s.w, 1 / s.h]}); gl.drawArrays(gl.TRIANGLES, 0, 3); }
   gl.disable(gl.BLEND);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
-  gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, scene.t); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, levels[0].t);
-  uni(PR.comp, {uGlow: S.glow, uTime: tNow, uRes: [W, H], uLv: levels.length}); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, scene.t); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, levels[0].t); gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, rayT.t);
+  uni(PR.comp, {uGlow: S.glow, uTime: tNow, uRes: [W, H], uLv: levels.length, uRay: rays ? 1 : 0, uLvl: cs ? core.lvl : 0, uCs: cs || [.5, .5], uSeg: seg, uHalo: orb ? 0 : 1, uCoreCol: ccol}); gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 
 // ---------- labels, callouts, picking (2D overlay; only a few labels at a time)
@@ -1009,7 +1170,7 @@ let lastFrame = 0;
 function frame(ms) {
   requestAnimationFrame(frame);
   if (!G) return;
-  const busy = dragging || morph < 1 || impulses.length || rings.length || hot || (S.rotate && !reduceMotion) || Math.abs(cam.goalDist - cam.dist) > .002 || Math.abs(cam.vyaw) > .002 || cam.pitchGoal != null;
+  const busy = dragging || morph < 1 || impulses.length || rings.length || beams.length || core.pulses.length || core.lvl > .004 || core.beat > .01 || hot || (S.rotate && !reduceMotion) || Math.abs(cam.goalDist - cam.dist) > .002 || Math.abs(cam.vyaw) > .002 || cam.pitchGoal != null;
   if (ms - lastFrame < (busy ? 1000 / QUAL[S.quality].fps : 83) - 2) return;
   const dt = Math.min(.1, (ms - lastFrame) / 1000); lastFrame = ms; tNow += dt;
   update(dt); render(); overlay();
@@ -1031,16 +1192,21 @@ function demoGraph() {
 }
 function runDemo() {
   mode = 'demo';
-  [['Claude Code', 1300], ['LM Studio', 2100]].forEach(([who, ms]) => {
-    let cur = Math.random() * G.N | 0;
-    setInterval(() => {
+  const session = (who, every) => {
+    let cur = Math.random() * G.N | 0; const until = performance.now() + 14000 + Math.random() * 14000;
+    bus.emit({type: 'activity', agent: who, activity: 'THINK'});
+    const tick = () => {
+      if (performance.now() > until) { bus.emit({type: 'activity', agent: who, activity: 'ANSWER'}); setTimeout(() => session(who, every), 5000 + Math.random() * 6000); return; }
       const a = G.adj[cur]; cur = a.length && Math.random() < .8 ? a[Math.random() * a.length | 0][0] : Math.random() * G.N | 0;
       const r = Math.random(), kind = who === 'LM Studio' ? 'read' : r < .12 ? 'edit' : r < .17 ? 'write' : 'read';
       if (Math.random() < .15) bus.emit({type: 'activity', agent: who, activity: 'SEARCH'});
       bus.emit({type: 'activity', agent: who, activity: kind === 'read' ? 'READ' : 'EDIT'});
       bus.emit({type: 'touch', i: cur, agent: who, kind});
-    }, ms);
-  });
+      setTimeout(tick, every * (.6 + Math.random() * .8));
+    };
+    setTimeout(tick, 700);
+  };
+  session('Claude Code', 1300); setTimeout(() => session('LM Studio', 2100), 4000);
 }
 (async () => {
   setShape(S.shape); resize();
