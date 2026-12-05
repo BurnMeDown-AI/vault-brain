@@ -52,6 +52,10 @@ dendrites and impulses all look up the same positions; switching layouts blends 
   the nearest free spot to its layout position, from an even spread of spots over the form, so linked
   notes stay near each other. The tree gives each top-level folder its own limb. Computed once per
   graph or layout change, not every frame. Nodes drift slightly in the shader only.
+- **Galaxy**: the most-linked notes form a warm bulge; each cluster takes its own stretch of one of two
+  logarithmic spiral arms, so linked notes stay together. Decorative stars trace the same arms, two faint
+  secondary arms and the disk. Long fibres fade at rest so they do not wash out the arms; impulses on them
+  stay bright.
 - **Brain**: the first version's brain: a side profile with a half-width at each point. Notes stay inside it;
   the decorative points trace its folds, fissures, cerebellum and stem.
 - **Look**: glass-like somas with a glowing nucleus, short dendrites, links drawn as thin lines plus
@@ -61,9 +65,10 @@ dendrites and impulses all look up the same positions; switching layouts blends 
   fifth of a second later (read: agent color, edit: amber, write: orange). Impulses
   then travel only along that note's real links, up to three hops, fainter at each hop. Edits and
   writes leave a slow amber ember.
-- **Core**: the light that shows an AI is working. In the brain the brainstem itself glows, and in the
+- **Core**: the light that shows an AI is working. Every Claude Code session shares one name, so the
+  server passes on an answer only when no other session is still working. In the brain the brainstem itself glows, and in the
   tree the roots and trunk do: extra points fill them, drawn only while lit, with bands of light
-  running up and a wave for each event. The other shapes get a glowing orb at their centre. An agent
+  running up and a wave for each event. The other shapes get a glowing orb at their centre, which moves slowly and breathes about every six seconds; each event swells it gently over about a second instead of flashing. An agent
   counts as working from its first event until it answers (Claude Code's Stop). If it goes quiet
   without answering, the light stays for a minute, then fades out over four minutes, so a stopped or
   crashed session cannot keep it lit. Bolts start from the core, and its light falls on nearby notes

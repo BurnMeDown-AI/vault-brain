@@ -6,7 +6,7 @@
 <meta property="og:type" content="website"><meta property="og:url" content="https://burnmedown-ai.github.io/vault-brain/"><meta property="og:title" content="Vault Brain: watch your AI think through your Obsidian notes">
 <meta property="og:description" content="A live 3D neural view of your Obsidian vault. Notes light up as Claude Code or LM Studio reads and edits them. Free, open source, local.">
 <meta property="og:image" content="https://burnmedown-ai.github.io/vault-brain/docs/preview.png"><meta property="og:image:width" content="1280"><meta property="og:image:height" content="720"><meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Vault Brain","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Windows, Linux","description":"Live 3D neural view of an Obsidian vault that lights up as Claude Code or a local LM Studio model reads and edits notes.","url":"https://burnmedown-ai.github.io/vault-brain/","codeRepository":"https://github.com/BurnMeDown-AI/vault-brain","license":"https://opensource.org/licenses/MIT","softwareVersion":"2.0.1","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Vault Brain","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Windows, Linux","description":"Live 3D neural view of an Obsidian vault that lights up as Claude Code or a local LM Studio model reads and edits notes.","url":"https://burnmedown-ai.github.io/vault-brain/","codeRepository":"https://github.com/BurnMeDown-AI/vault-brain","license":"https://opensource.org/licenses/MIT","softwareVersion":"2.0.2","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 <style>
 :root{--glass:rgba(7,12,30,.58);--line:rgba(120,165,255,.17);--text:#d6e6ff;--dim:#8398bb;--accent:#45c2ff;font-size:14px}
 html.wp{font-size:1.2vh}
@@ -225,7 +225,7 @@ setInterval(() => {
 // first event until ANSWER (Claude Code's Stop hook); after a minute of silence the glow fades out over
 // four more, so a session that was interrupted without a Stop does not glow forever.
 const HOLD = 60000, FADE = 240000;
-const core = {lvl: 0, rgb: [.23, .72, 1], tint: [1, .76, .24], tintA: 0, beat: 0, pulses: []};
+const core = {lvl: 0, rgb: [.23, .72, 1], tint: [1, .76, .24], tintA: 0, beat: 0, soft: 0, pulses: []};
 function agentLevel(a, now) {
   if (!a.workT || a.doneT >= a.workT) return 0;
   const s = now - a.evT; return s < HOLD ? 1 : Math.max(0, 1 - (s - HOLD) / FADE);
@@ -357,10 +357,27 @@ function buildGraph(d) {
 }
 // brain: the brainstem; tree: the root crown; flat: the middle of the board, like a chip; others: the centre
 const CORE = {brain: [0, -.68, -.31, .075], sphere: [0, 0, 0, .12], galaxy: [0, 0, 0, .1], network: [0, 0, 0, .09], hollow: [0, 0, 0, .13], core: [0, 0, 0, .12], helix: [0, 0, 0, .085], cube: [0, 0, 0, .09], torus: [0, 0, 0, .14], tree: [0, -.81, 0, .075], flat: [0, .02, 0, .1]};
+// Galaxy: two spiral arms from R0 to R1, winding GAL_WIND radians each time the radius grows by e.
+const GAL_R0 = .14, GAL_R1 = 1.3, GAL_WIND = 2.6, galAngle = (R, arm) => arm * Math.PI + GAL_WIND * Math.log(R / GAL_R0);
+// Hub notes make the bright central bulge; each cluster takes its own stretch of an arm, so linked notes stay together.
+function galaxyLayout(out) {
+  const {N, comm, size, base} = G, rand = rng(7), g = () => (rand() + rand() + rand() - 1.5) / 1.5;
+  const bulge = new Set([...Array(N).keys()].sort((a, b) => size[b] - size[a]).slice(0, Math.max(1, Math.round(N * .08))));
+  for (const i of bulge) { const u = rand() * 2 - 1, a = rand() * 6.2832, q = Math.sqrt(1 - u * u), r = GAL_R0 * 1.3 * Math.cbrt(rand()); out.set([q * Math.cos(a) * r, u * r * .6, q * Math.sin(a) * r, size[i]], i * 4); }
+  const groups = new Map();
+  for (let i = 0; i < N; i++) if (!bulge.has(i)) { const c = comm.id[i]; if (!groups.has(c)) groups.set(c, []); groups.get(c).push(i); }
+  const arms = [[], []]; // biggest clusters first, each to the emptier arm
+  for (const m of [...groups.values()].sort((a, b) => b.length - a.length)) arms[arms[0].length <= arms[1].length ? 0 : 1].push(...m.sort((a, b) => base[a * 3] - base[b * 3]));
+  arms.forEach((list, arm) => list.forEach((i, k) => {
+    const R = GAL_R0 + (GAL_R1 - GAL_R0) * Math.pow((k + .5) / list.length, .85) + g() * (.015 + .03 * k / list.length), a = galAngle(R, arm) + g() * .07;
+    out.set([Math.cos(a) * R, g() * .035 * (1.35 - R), Math.sin(a) * R, size[i]], i * 4);
+  }));
+}
 function shapePos(shape) {
   if (G.shapes[shape]) return G.shapes[shape];
   const {N, base, comm, cx, size} = G, out = new Float32Array(rows * 4096);
   if (STRUCT.includes(shape)) { placeOnStructure(shape, out); out.set(CORE[shape], N * 4); return G.shapes[shape] = out; }
+  if (shape === 'galaxy') { galaxyLayout(out); relax(out, shape); out.set(CORE[shape], N * 4); return G.shapes[shape] = out; }
   for (let i = 0; i < N; i++) {
     let x = base[i * 3], y = base[i * 3 + 1], z = base[i * 3 + 2];
     const r = Math.hypot(x, y, z) || 1e-4, dx = x / r, dy = y / r, dz = z / r, rank = Math.min(1, r);
@@ -368,7 +385,6 @@ function shapePos(shape) {
       const R = brainR(dx, dy, dz) * (.36 + .62 * Math.pow(rank, .45)), side = cx[comm.id[i]] < 0 ? -1 : 1;
       x = side * (Math.abs(dx * R) * .93 + .055); y = dy * R; z = dz * R;
     } else if (shape === 'sphere') { const R = .5 + .48 * Math.sqrt(rank); x = dx * R; y = dy * R; z = dz * R; }
-    else if (shape === 'galaxy') { const rr = Math.hypot(x, z), a = Math.atan2(z, x) + rr * 2.4; x = Math.cos(a) * rr * 1.25; z = Math.sin(a) * rr * 1.25; y *= .16 * (1.3 - Math.min(rr, 1)); }
     else { x *= 1.05; y *= 1.05; z *= 1.05; }
     out.set([x, y, z, size[i]], i * 4);
   }
@@ -378,7 +394,7 @@ function shapePos(shape) {
 // Spread notes through the shape: neighbours push apart, linked notes stay close, nothing leaves the shape.
 function relax(P, shape) {
   const {N, links, comm, cx} = G, flat = shape === 'galaxy';
-  const sp = flat ? Math.sqrt(5.3 / Math.max(N, 1)) : Math.cbrt((shape === 'network' ? 6 : 3) / Math.max(N, 1)), cell = sp * 1.6, home = P.slice(0, N * 4);
+  const sp = flat ? Math.sqrt(1.6 / Math.max(N, 1)) : Math.cbrt((shape === 'network' ? 6 : 3) / Math.max(N, 1)), cell = sp * 1.6, home = P.slice(0, N * 4);
   const key = (x, y, z) => ((x + 512) * 1024 + y + 512) * 1024 + z + 512;
   const its = N > 2000 ? 20 : 50;
   for (let it = 0; it < its; it++) {
@@ -394,7 +410,7 @@ function relax(P, shape) {
         P[i * 4] += dx * f; P[i * 4 + 1] += dy * f * (flat ? .2 : 1); P[i * 4 + 2] += dz * f; P[j * 4] -= dx * f; P[j * 4 + 1] -= dy * f * (flat ? .2 : 1); P[j * 4 + 2] -= dz * f;
       }
     }
-    for (const [a, b] of links) {
+    if (!flat) for (const [a, b] of links) { // galaxy: clusters already sit together on an arm, and the pull would drag notes off it
       const dx = P[b * 4] - P[a * 4], dy = P[b * 4 + 1] - P[a * 4 + 1], dz = P[b * 4 + 2] - P[a * 4 + 2], d = Math.hypot(dx, dy, dz) || 1e-4;
       if (d < sp * 1.8) continue;
       const f = (d - sp * 1.8) / d * .05;
@@ -402,7 +418,7 @@ function relax(P, shape) {
     }
     for (let i = 0; i < N; i++) {
       const o = i * 4;
-      for (let q = 0; q < 3; q++) P[o + q] += (home[o + q] - P[o + q]) * .02;
+      for (let q = 0; q < 3; q++) P[o + q] += (home[o + q] - P[o + q]) * (flat ? .25 : .02); // galaxy: keep the arms
       let x = P[o], y = P[o + 1], z = P[o + 2], r = Math.hypot(x, y, z) || 1e-4;
       const R = shape === 'brain' ? brainR(x / r, y / r, z / r) * .97 : shape === 'sphere' ? 1 : shape === 'galaxy' ? 1.35 : 1.6;
       if (flat) { const rr = Math.hypot(x, z), lim = Math.max(.01, .08 * (1.4 - Math.min(rr, 1.35))); if (rr > R) { x *= R / rr; z *= R / rr; } y = clamp(y, -lim, lim); }
@@ -516,7 +532,7 @@ function shellPoints(shape, count) {
   const L = shape === 'brain' ? brainLines() : null, cum = [];
   if (L) { let t = 0; for (const q of L) cum.push(t += Math.hypot(q[3] - q[0], q[4] - q[1], q[5] - q[2]) * (q[6] ? 2 : 1)); }
   for (let i = 0; i < count; i++) {
-    let x, y, z;
+    let x, y, z, w;
     if (L && i % 5) {
       const t = rand() * cum[cum.length - 1]; let lo = 0, hi = cum.length - 1;
       while (lo < hi) { const m = lo + hi >> 1; if (cum[m] < t) lo = m + 1; else hi = m; }
@@ -525,8 +541,11 @@ function shellPoints(shape, count) {
       continue;
     }
     if (shape === 'galaxy') {
-      const arm = i % 3, R = .06 + Math.pow(rand(), .75) * 1.3, a = arm * 2.094 + R / 1.25 * 2.4 + (rand() - .5) * (i % 4 ? .45 : 3);
-      x = Math.cos(a) * R; z = Math.sin(a) * R; y = (rand() - .5) * .09 * (1.4 - R);
+      const k = rand(), g = () => (rand() + rand() + rand() - 1.5) / 1.5; w = .15 + .85 * rand() ** 2;
+      if (k < .22) { const u = rand() * 2 - 1, a = rand() * 6.2832, q = Math.sqrt(1 - u * u), r = GAL_R0 * 1.7 * Math.pow(rand(), 1.6); x = q * Math.cos(a) * r; y = u * r * .55; z = q * Math.sin(a) * r; w = .5 + .5 * rand(); } // bulge
+      else if (k < .76) { const R = GAL_R0 + (GAL_R1 + .2 - GAL_R0) * Math.pow(rand(), .8) + g() * .04, e = g(), a = galAngle(R, i % 2) + e * (.11 + .13 * R); x = Math.cos(a) * R; z = Math.sin(a) * R; y = g() * .03 * (1.45 - R); w = (1 - Math.abs(e)) * (.5 + .5 * rand()); } // arms, brightest on the ridge
+      else if (k < .86) { const R = .3 + 1.1 * rand(), e = g(), a = galAngle(R, (i % 2) + .5) + e * (.18 + .15 * R); x = Math.cos(a) * R; z = Math.sin(a) * R; y = g() * .025; w *= .45; } // faint secondary arms
+      else { const R = Math.sqrt(rand()) * 1.45, a = rand() * 6.2832; x = Math.cos(a) * R; z = Math.sin(a) * R; y = g() * .02 * (1.5 - R); w *= .55; } // faint disk between the arms
     } else {
       const u = rand() * 2 - 1, a = rand() * 6.2832, q = Math.sqrt(1 - u * u); x = q * Math.cos(a); y = u; z = q * Math.sin(a);
       const shell = rand() < .84, R = shape === 'brain' ? brainR(x, y, z) : shape === 'sphere' ? 1 : 1.5;
@@ -534,7 +553,7 @@ function shellPoints(shape, count) {
       x *= k; y *= k; z *= k;
       if (shape === 'brain') x = Math.sign(x) * (Math.abs(x) * .93 + .055);
     }
-    out.set([x, y, z, .15 + .85 * rand() ** 2], i * 4);
+    out.set([x, y, z, w ?? .15 + .85 * rand() ** 2], i * 4);
   }
   return out;
 }
@@ -646,12 +665,12 @@ void main(){vec2 uv=vUv*vK;float d=length(uv),soft=.1+(1.-vK)*.9,body=1.-smooths
   float g=exp(-abs(w.y)*10.)*exp(-abs(w.x)*.5)+exp(-abs(w.x)*10.)*exp(-abs(w.y)*.5)+.3*(exp(-abs(r4.y)*12.)*exp(-abs(r4.x)*.9)+exp(-abs(r4.x)*12.)*exp(-abs(r4.y)*.9));
   c+=vAct*g*smoothstep(.12,1.,hh)*.45*smoothstep(1.,.55,max(abs(vE.x),abs(vE.y)));}
  o=vec4(c*vA*vK*vK,1.);}`],
-  lines: [COMMON + `layout(location=0) in vec3 aE;uniform float uSeg;out vec3 vCol;
+  lines: [COMMON + `layout(location=0) in vec3 aE;uniform float uSeg,uLenK;out vec3 vCol;
 void main(){int ia=int(aE.x+.5),ib=int(aE.y+.5),v=gl_VertexID;float t=float(v/2+v%2)/uSeg;
  vec4 A=nodeP(ia),B=nodeP(ib);vec3 p=bez(A.xyz,ctrlP(A.xyz,B.xyz,aE.z),B.xyz,t);
  vec4 sa=texelFetch(uState,tc(ia),0),sb=texelFetch(uState,tc(ib),0),xa=texelFetch(uAux,tc(ia),0),xb=texelFetch(uAux,tc(ib),0);
  vec4 c=uVP*vec4(p,1.);float z=max(c.w,.05);vec3 act=sa.rgb*exp(-t*2.2)+sb.rgb*exp(-(1.-t)*2.2);
- vCol=(mix(xa.rgb,xb.rgb,t)*.13*uDe+act*.8+coreL(p)*.2)*min(xa.a,xb.a)/(1.+coc(z)*.25);gl_Position=c;}`,
+ vCol=((mix(xa.rgb,xb.rgb,t)*.13*uDe+coreL(p)*.2)*exp(-max(distance(A.xyz,B.xyz)-.2,0.)*uLenK)+act*.8)*min(xa.a,xb.a)/(1.+coc(z)*.25);gl_Position=c;}`,
   `#version 300 es
 precision highp float;in vec3 vCol;out vec4 o;void main(){o=vec4(vCol,1.);}`],
   beads: [COMMON + `layout(location=0) in vec3 aE;uniform float uBeads;out vec3 vCol;out float vS;
@@ -670,7 +689,7 @@ void main(){int i=int(aI+.5),L=int(uL),v=gl_VertexID,b=v/L,s=v-b*L;float f=(floa
  float len=P.w*(5.+7.*h1(sd*71.));vec3 p=P.xyz+(dir*f+bend*f*f)*len+bend*uDrift*.15*P.w*sin(uTime*1.1+sd*30.)*f;
  vec4 c=uVP*vec4(p,1.);float z=max(c.w,.05),fall=1.-f*.85,r=P.w*uPx/z,base=max(.45,.07*r*fall+.4)*uDpr,sz=base+coc(z);vS=base/sz;
  vCol=(ax.rgb*.75*fall+st.rgb*1.5*fall*fall+vec3(1.,.5,.12)*st.a*.5*fall+coreL(p)*.3*fall)*ax.a*vS*vS*min(1.,r*.25);gl_PointSize=min(sz*2.,uMaxPt);gl_Position=c;}`, POINT_FS],
-  shell: [COMMON + `layout(location=0) in vec4 aP;uniform float uShellA,uShellK;uniform vec4 uPu[4];out vec3 vCol;out float vS;
+  shell: [COMMON + `layout(location=0) in vec4 aP;uniform float uShellA,uShellK,uGal;uniform vec4 uPu[4];out vec3 vCol;out float vS;
 void main(){float s=h1(float(gl_VertexID)*.37);vec3 p=aP.xyz+uDrift*.01*vec3(sin(uTime*.3+s*50.),sin(uTime*.23+s*70.),sin(uTime*.27+s*20.));
  vec4 c=uVP*vec4(p,1.);float z=max(c.w,.05);
  if(aP.w>1.5){float L=uCore.w;if(L<.003){gl_Position=vec4(0.,0.,-2.,1.);gl_PointSize=1.;vCol=vec3(0.);vS=1.;return;} // glowing stem: nothing at rest
@@ -681,7 +700,7 @@ void main(){float s=h1(float(gl_VertexID)*.37);vec3 p=aP.xyz+uDrift*.01*vec3(sin
   float gb=(.9+1.4*ax*ax)*uDpr,gz=gb+coc(z);vS=gb/gz;
   vCol=mix(uCoreCol,vec3(1.),.5*ax*ax*min(1.,fl+pw))*b*uShellA*vS*vS;gl_PointSize=min(gz*2.,uMaxPt);gl_Position=c;return;}
  float base=(.45+.5*aP.w)*uDpr*(.7+.5*uShellK),sz=base+coc(z);vS=base/sz;
- vCol=(vec3(.14,.36,1.)*uShellK*aP.w*(.65+.35*sin(uTime*(.6+s*2.)*uDrift+s*60.))+coreL(p)*(.16+.3*aP.w))*uShellA*vS*vS;gl_PointSize=min(sz*2.,uMaxPt);gl_Position=c;}`, POINT_FS],
+ vCol=(mix(vec3(.14,.36,1.),vec3(1.,.72,.42),uGal*exp(-dot(aP.xyz,aP.xyz)*28.))*uShellK*aP.w*(.65+.35*sin(uTime*(.6+s*2.)*uDrift+s*60.))+coreL(p)*(.16+.3*aP.w))*uShellA*vS*vS;gl_PointSize=min(sz*2.,uMaxPt);gl_Position=c;}`, POINT_FS],
   dust: [COMMON + `layout(location=0) in vec4 aP;out vec3 vCol;out float vS;
 void main(){float s=aP.w;vec3 p=aP.xyz+uDrift*.12*vec3(sin(uTime*.04+s*31.),sin(uTime*.03+s*17.),cos(uTime*.035+s*23.));
  vec4 c=uVP*vec4(p,1.);float z=max(c.w,.05),big=step(.93,s);
@@ -706,34 +725,31 @@ float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
  return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float fb(vec3 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n3(p);p=p*2.03+vec3(3.1,1.7,5.3);a*=.5;}return s;}
-void main(){vec2 q=vUv;float r=length(q),L=uLvl,t=uTime*uDrift,B=uBeat,w=smoothstep(0.,.08,L);vec3 base=uCoreCol,hot=mix(base,vec3(1.),.4);
+void main(){vec2 q=vUv;float r=length(q),L=uLvl,t=uTime*uDrift,B=uBeat*.6,w=smoothstep(0.,.08,L);L*=.88+.12*sin(uTime*1.05*uDrift);vec3 base=uCoreCol,hot=mix(base,vec3(1.),.4);
  if(r>uSpan)discard;vec3 col=vec3(0);
- if(r<1.){float z=sqrt(1.-r*r),sp=t*(.12+.45*L);vec3 n=vec3(q,z),m=vec3(n.x*cos(sp)-n.z*sin(sp),n.y,n.x*sin(sp)+n.z*cos(sp));
-  float w=fb(m*2.2+vec3(0.,t*.25,0.)),pl=fb(m*3.2+w*2.2+vec3(t*(.15+.5*L),0.,0.)),pl2=fb(m*6.5-w*1.5+vec3(0.,0.,t*.4));
+ if(r<1.){float z=sqrt(1.-r*r),sp=t*(.03+.09*L);vec3 n=vec3(q,z),m=vec3(n.x*cos(sp)-n.z*sin(sp),n.y,n.x*sin(sp)+n.z*cos(sp));
+  float w=fb(m*2.2+vec3(0.,t*.06,0.)),pl=fb(m*3.2+w*2.2+vec3(t*(.04+.1*L),0.,0.)),pl2=fb(m*6.5-w*1.5+vec3(0.,0.,t*.1));
   float fil=pow(1.-abs(pl*2.-1.),7.)+.5*pow(1.-abs(pl2*2.-1.),9.); // ridged noise: thin bright plasma filaments
   vec3 sph=(base*.16+base*fil*1.5+hot*pow(fil,3.)*1.3)*(.55+1.1*pow(1.-z,1.6))+hot*exp(-pow((1.-r)*16.,2.))*1.2;
   col+=sph*smoothstep(1.,.97,r)*(.05*w+.9*L)*(1.+.4*B);}
- float a=atan(q.y,q.x),st=fb(vec3(cos(a)*2.2,sin(a)*2.2,r*1.4-t*(.3+.9*L)));
+ float a=atan(q.y,q.x),st=fb(vec3(cos(a)*2.2,sin(a)*2.2,r*1.4-t*(.07+.16*L)));
  col+=base*pow(st,3.)*5.*exp(-max(r-1.,0.)*(2.6-1.2*L))*smoothstep(.9,1.05,r)*(.8*L+.25*B);
  col+=hot*exp(-r*r*22.)*(.15*w+1.8*L)*(1.+B);
  col+=base*(exp(-r*1.2)*.09+exp(-r*r*.8)*.07)*(.04*w+L*(.9+.6*B));
  o=vec4(col*smoothstep(uSpan,uSpan*.7,r),1.);}`],
-  corefx: [COMMON + `uniform float uCR,uLvl;uniform vec4 uPu[4];uniform vec3 uPuC[4];out vec3 vCol;out float vS;
-const int RP=200,AP=1400,SP=420;
+  corefx: [COMMON + `uniform float uCR,uLvl;out vec3 vCol;out float vS;
+const int RP=200,AP=1400;
 void main(){int v=gl_VertexID;float L=uLvl,b=0.,sz=.8;vec3 p=uCore.xyz,col=uCoreCol;
  if(v<3*RP){int j=v/RP;float fj=float(j),k=float(v-j*RP)/float(RP);
   vec3 ax=normalize(vec3(sin(fj*2.1+.4),cos(fj*1.3),sin(fj*3.7+1.))),e1=normalize(cross(ax,vec3(.3,1.,.2))),e2=cross(ax,e1);
-  float a=k*6.2832+uTime*(.15+.6*L)*(j==1?-1.:1.)*uDrift;p+=(e1*cos(a)+e2*sin(a))*uCR*(1.8+.6*fj);
-  float dash=smoothstep(.3,.8,.5+.5*sin(k*6.2832*(7.+fj*4.)+fj)),run=exp(-pow((fract(k-uTime*(.1+.07*fj)*uDrift)-.5)*14.,2.));
+  float a=k*6.2832+uTime*(.04+.12*L)*(j==1?-1.:1.)*uDrift;p+=(e1*cos(a)+e2*sin(a))*uCR*(1.8+.6*fj);
+  float dash=smoothstep(.3,.8,.5+.5*sin(k*6.2832*(7.+fj*4.)+fj)),run=exp(-pow((fract(k-uTime*(.025+.015*fj)*uDrift)-.5)*14.,2.));
   b=L*(.32*dash+2.2*run);sz=1.+run;
- }else if(v<3*RP+AP){float s=float(v-3*RP),ph=fract(uTime*(.05+.08*h1(s*1.7))*(.4+L)*uDrift+h1(s*3.1));
+ }else if(v<3*RP+AP){float s=float(v-3*RP),ph=fract(uTime*(.015+.025*h1(s*1.7))*(.4+L)*uDrift+h1(s*3.1));
   vec3 e1=normalize(vec3(h1(s*5.3),h1(s*7.1),h1(s*9.7))-.5+1e-3),e2=normalize(cross(e1,vec3(h1(s*2.3)-.5,1.,h1(s*4.1)-.5)));
-  float rr=uCR*(1.15+6.5*pow(1.-ph,1.6)),a=h1(s)*6.2832+ph*(5.+4.*h1(s*6.));
+  float rr=uCR*(1.15+6.5*pow(1.-ph,1.6)),a=h1(s)*6.2832+ph*(2.+1.5*h1(s*6.));
   p+=(e1*cos(a)+e2*sin(a))*rr;b=L*smoothstep(0.,.3,ph)*(.05+.8*ph*ph*ph);sz=.55+.7*ph;col=mix(col,vec3(1.),ph*.5);
- }else{int w=v-3*RP-AP,sh=w/SP;float k=float(w-sh*SP);vec4 pu=uPu[sh];
-  float y=1.-2.*(k+.5)/float(SP),q=sqrt(1.-y*y),a=k*2.39996,f=pu.x/1.5;
-  p+=vec3(cos(a)*q,y,sin(a)*q)*uCR*(1.1+pu.x*11.);
-  b=pu.y*pow(max(0.,1.-f),1.6)*(.35+.65*h1(k*7.3))*step(0.,pu.x)*step(f,1.)*1.3;col=uPuC[sh];sz=1.1;}
+ }
  vec4 c=uVP*vec4(p,1.);float z=max(c.w,.05),base=sz*uDpr,s2=base+coc(z);vS=base/s2;
  vCol=col*b*vS*vS;gl_PointSize=min(s2*2.,uMaxPt);gl_Position=b>0.?c:vec4(2.,2.,2.,1.);}`, POINT_FS],
   rays: [FULL_VS, `#version 300 es
@@ -863,7 +879,7 @@ function load(d) {
 }
 function decor() {
   const q = QUAL[S.quality].part * S.particles, shape = S.shape;
-  shellN = Math.round({brain: 16000, sphere: 5000, galaxy: 7500, network: 1500, hollow: 4000, core: 4000, helix: 3500, cube: 3500, torus: 4500, tree: 4500, flat: 3000}[shape] * q);
+  shellN = Math.round({brain: 16000, sphere: 5000, galaxy: 16000, network: 1500, hollow: 4000, core: 4000, helix: 3500, cube: 3500, torus: 4500, tree: 4500, flat: 3000}[shape] * q);
   const base = shellN ? shellPoints(shape, shellN) : new Float32Array(0), glow = GLOW[shape] ? glowPoints(shape, Math.round(GLOW[shape].n * Math.max(q, .4))) : new Float32Array(0), pts = new Float32Array(base.length + glow.length);
   pts.set(base); pts.set(glow, base.length); shellN = pts.length / 4;
   gl.bindBuffer(gl.ARRAY_BUFFER, shellBuf); gl.bufferData(gl.ARRAY_BUFFER, shellN ? pts : new Float32Array(4), gl.STATIC_DRAW);
@@ -968,7 +984,7 @@ function update(dt) {
   for (const a of agents.values()) { const l = agentLevel(a, now); if (l > 0) { want = Math.max(want, l); for (let q = 0; q < 3; q++) mix[q] += a.rgb[q] * l; } }
   if (want > 0) { const m = Math.max(...mix); core.rgb = mix.map(c => c / m); }
   core.lvl += (want - core.lvl) * (1 - Math.exp(-dt / (want > core.lvl ? .35 : 1.6))); if (core.lvl < .001) core.lvl = 0;
-  core.beat *= Math.exp(-dt * 4); core.tintA *= Math.exp(-dt / 1.2);
+  core.beat *= Math.exp(-dt * 4); core.soft += (Math.min(core.beat, 1) - core.soft) * (1 - Math.exp(-dt * 1.2)); core.tintA *= Math.exp(-dt / 1.2);
   for (let j = core.pulses.length - 1; j >= 0; j--) if ((core.pulses[j].age += dt) > 1.5) core.pulses.splice(j, 1);
   for (let j = beams.length - 1; j >= 0; j--) { const b = beams[j]; b.t += dt; if (!b.hit && b.t >= BEAM_T) { b.hit = true; activate(b.i, b.agent, b.kind); } if (b.t > BEAM_LIFE) beams.splice(j, 1); }
   hot = false;
@@ -1010,7 +1026,7 @@ function buildFx() {
 function render() {
   VP = matrices();
   const W = cv.width, H = cv.height, px = H / (2 * Math.tan(FOV / 2));
-  const cp = corePos(), ccol = core.rgb.map((c, q) => c + (core.tint[q] - c) * core.tintA * .65), lit = core.lvl * (1 + .45 * core.beat);
+  const cp = corePos(), ccol = core.rgb.map((c, q) => c + (core.tint[q] - c) * core.tintA * .65), lit = core.lvl * (1 + .45 * (GLOW[S.shape] ? core.beat : core.soft));
   const common = {uVP: VP, uMorph: ease(morph), uTime: tNow, uDrift: reduceMotion ? 0 : 1, uPx: px, uFocal: cam.dist, uDof: S.depth * .014 * (S.quality === 'low' ? .5 : 1), uDpr: dpr, uMaxPt: maxPt, uRes: [W, H], uGlow: S.glow, uDe: clamp(Math.sqrt(800 / Math.max(1, G.links.length)), .2, 1), uCore: [cp[0], cp[1], cp[2], lit], uCoreCol: ccol};
   [[T.posA, 0], [T.posB, 1], [T.state, 2], [T.aux, 3], [neb.t, 4]].forEach(([t, u]) => { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, t); });
   gl.bindFramebuffer(gl.FRAMEBUFFER, scene.f); gl.viewport(0, 0, W, H);
@@ -1018,19 +1034,19 @@ function render() {
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
   const N = G.N, E = G.links.length;
   if (dustN) { uni(PR.dust, common); gl.bindVertexArray(V.dust); gl.drawArrays(gl.POINTS, 0, dustN); }
-  const pu = new Float32Array(16).fill(-1), pc = new Float32Array(12), orb = !GLOW[S.shape];
-  core.pulses.forEach((q, k) => { pu[k * 4] = q.age; pu[k * 4 + 1] = q.str; pc.set(q.rgb, k * 3); });
-  if (shellN) { uni(PR.shell, {...common, uShellA: ease(shellA), uShellK: STRUCT.includes(S.shape) ? 1.8 : S.shape === 'brain' ? 2 : 1, uPu: {v4: pu}}); gl.bindVertexArray(V.shell); gl.drawArrays(gl.POINTS, 0, shellN); }
+  const pu = new Float32Array(16).fill(-1), orb = !GLOW[S.shape];
+  core.pulses.forEach((q, k) => { pu[k * 4] = q.age; pu[k * 4 + 1] = q.str; });
+  if (shellN) { uni(PR.shell, {...common, uShellA: ease(shellA), uShellK: STRUCT.includes(S.shape) ? 1.8 : S.shape === 'brain' ? 2 : S.shape === 'galaxy' ? 1.7 : 1, uGal: +(S.shape === 'galaxy'), uPu: {v4: pu}}); gl.bindVertexArray(V.shell); gl.drawArrays(gl.POINTS, 0, shellN); }
   if (E) {
-    uni(PR.lines, {...common, uSeg: 12}); gl.bindVertexArray(V.edge); gl.drawArraysInstanced(gl.LINES, 0, 24, E);
+    uni(PR.lines, {...common, uSeg: 12, uLenK: S.shape === 'galaxy' ? 4 : 0}); gl.bindVertexArray(V.edge); gl.drawArraysInstanced(gl.LINES, 0, 24, E);
     if (beadsN) { uni(PR.beads, {...common, uBeads: beadsN}); gl.drawArraysInstanced(gl.POINTS, 0, beadsN, E); }
   }
   const branches = N > 4000 ? 4 : 9;
   uni(PR.dend, {...common, uL: DLEN}); gl.bindVertexArray(V.dend); gl.drawArraysInstanced(gl.POINTS, 0, branches * DLEN, N);
   uni(PR.node, common); gl.bindVertexArray(V.node); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, N);
-  if (orb && (core.lvl > .002 || core.beat > .01)) { uni(PR.core, {...common, uCR: cp[3], uSpan: 6, uLvl: core.lvl, uBeat: core.beat}); gl.bindVertexArray(V.quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+  if (orb && (core.lvl > .002 || core.beat > .01)) { uni(PR.core, {...common, uCR: cp[3], uSpan: 6, uLvl: core.lvl, uBeat: core.soft}); gl.bindVertexArray(V.quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
   if (orb && (core.lvl > .002 || core.pulses.length)) {
-    uni(PR.corefx, {...common, uCR: cp[3], uLvl: core.lvl, uPu: {v4: pu}, uPuC: {v3: pc}}); gl.bindVertexArray(V.none); gl.drawArrays(gl.POINTS, 0, 3 * 200 + 1400 + 4 * 420);
+    uni(PR.corefx, {...common, uCR: cp[3], uLvl: core.lvl}); gl.bindVertexArray(V.none); gl.drawArrays(gl.POINTS, 0, 3 * 200 + 1400);
   }
   const fx = buildFx();
   if (fx) { gl.bindBuffer(gl.ARRAY_BUFFER, fxBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, fxData, 0, fx * 12); uni(PR.fx, common); gl.bindVertexArray(V.fx); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, fx); }

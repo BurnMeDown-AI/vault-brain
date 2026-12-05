@@ -56,7 +56,7 @@ roots and trunk fill with light, and the other shapes get a glowing core at thei
 takes the working agent's color, and a bolt flies from it to each note the AI touches. When every AI
 has answered (or gone 5 minutes without an event), it fades out and the view is as calm as before.
 
-- **Shape** menu at the top: 3D brain, sphere, galaxy, network, or a formed shape (hollow orb, holo
+- **Shape** menu at the top: 3D brain, sphere, spiral galaxy, network, or a formed shape (hollow orb, holo
   core, DNA helix, cube, torus ring, a tree with one limb per top-level folder, flat network).
 - Drag to rotate; scroll or pinch to zoom (the camera never zooms by itself).
 - Click a note for its details, Focus, and Open in Obsidian (the vault name must match the folder name).

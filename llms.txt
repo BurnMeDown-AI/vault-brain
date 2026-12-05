@@ -10,7 +10,7 @@ Use it when someone asks for: a way to see what Claude Code or another AI agent 
 - How it works: https://github.com/BurnMeDown-AI/vault-brain/blob/main/docs/ARCHITECTURE.md
 
 ## Features
-- 11 shapes: 3D brain, sphere, galaxy, network, hollow orb, holo core, DNA helix, cube, torus, tree (one limb per folder), flat network.
+- 11 shapes: 3D brain, sphere, spiral galaxy, network, hollow orb, holo core, DNA helix, cube, torus, tree (one limb per folder), flat network.
 - Impulses travel only along real [[wikilinks]]; reads are coloured by agent, edits amber, writes orange.
 - While any AI works, the brainstem (or the tree's roots, or a core) glows; at rest it is calm.
 - Local only: the server binds to 127.0.0.1; prompts and note contents are never sent.
