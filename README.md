@@ -6,6 +6,8 @@
 vault as a living 3D neural network: notes light up, and impulses run along their real links, as
 Claude Code (or a local LM Studio model) reads and edits them. Use it in a browser tab or as a live desktop wallpaper.
 
+In short: an animated Obsidian graph view that shows what your AI agent is reading and editing, live.
+
 **[Try the demo in your browser](https://burnmedown-ai.github.io/vault-brain/)** (made-up data)
 
 [![A sample vault as a 3D brain: the brainstem lights up while AIs read and edit notes, bolts fly to each note, then the Shape menu switches to Galaxy and the glow fades when they finish](docs/demo.gif)](https://burnmedown-ai.github.io/vault-brain/)
