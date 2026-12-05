@@ -8,8 +8,7 @@
 | `hook.py` | Claude Code hook. Sends the event name, tool name and file path to `/touch`. Nothing else. |
 | `lmstudio_agent.py` | Chat with a local LM Studio model that can search and read notes. Reports reads to `/touch`. |
 | `install.py` | Adds the hooks, the login item and starts the server. `--uninstall` undoes it. |
-| `index.html` | v1 page: ten views, 2D canvas drawing (WebGL in wallpaper mode). Served at `/`. |
-| `v2.html` | v2 page: neural view drawn directly with WebGL 2. Served at `/v2`. |
+| `index.html` | The page: neural view drawn directly with WebGL 2. Served at `/` (and `/v2`, for older links). |
 | `wallpaper/` | Web wallpaper that waits for the server, then shows the page in wallpaper mode. |
 
 ## From notes to a graph
@@ -27,32 +26,34 @@ rescans every 3 seconds and sends `{"reload": true}` only when notes or links ch
 | Message | Meaning |
 |---|---|
 | `{"agent", "activity"}` | What an agent is doing: `SEARCH`, `READ`, `THINK`, `EDIT`, `RUN`, `ANSWER` (or any short text from another agent). No note. |
-| `{"i", "agent", "write", "kind"}` | The agent touched note number `i` of `/graph`. `kind` is `read`, `edit` or `write` (added for v2; `write` is kept for v1). |
+| `{"i", "agent", "write", "kind"}` | The agent touched note number `i` of `/graph`. `kind` is `read`, `edit` or `write` (`write` is true for edits and writes, for older clients). |
 | `{"reload": true}` | Notes or links changed; fetch `/graph` again. |
 
 Prompts, note contents and tool output are never sent. Searches do not name notes, because the hook
-does not send search results, so no page shows a search as a read.
+does not send search results, so the page never shows a search as a read.
 
 ## Safe places to extend
 
 - **A new agent**: post `{"agent": "Name", "path": "/abs/note.md", "action": "read"|"write"}` or
-  `{"agent": "Name", "activity": "SEARCH"}` to `/touch`, the way `lmstudio_agent.py` does. Both pages
-  show any agent name with its own color. Only claim support once its events have been seen working.
+  `{"agent": "Name", "activity": "SEARCH"}` to `/touch`, the way `lmstudio_agent.py` does. The page
+  shows any agent name with its own color. Only claim support once its events have been seen working.
 - **A new page**: read `/graph` and `/events`; add it to the page table in `server.py`.
 - **Search results**: the hook would have to send matching note paths (paths only) and the server a
   new message type. Not done yet.
 
-## v2 renderer
+## Renderer
 
 Everything is drawn on the graphics chip. Node positions live in a float texture, so links, beads,
 dendrites and impulses all look up the same positions; switching layouts blends two textures.
 
 - **Layout**: link communities (label propagation over real wikilinks), a force layout that keeps
   linked notes together, then a shape: brain, sphere, galaxy or plain network. The seven formed
-  shapes from v1 (hollow orb, holo core, helix, cube, torus, tree, flat) are point sets; each note takes
+  shapes (hollow orb, holo core, helix, cube, torus, tree, flat) are point sets; each note takes
   the nearest free spot to its layout position, from an even spread of spots over the form, so linked
   notes stay near each other. The tree gives each top-level folder its own limb. Computed once per
   graph or layout change, not every frame. Nodes drift slightly in the shader only.
+- **Brain**: the first version's brain: a side profile with a half-width at each point. Notes stay inside it;
+  the decorative points trace its folds, fissures, cerebellum and stem.
 - **Look**: glass-like somas with a glowing nucleus, short dendrites, links drawn as thin lines plus
   beads, an HDR scene with bloom, depth of field and a vignette. Decorative particles (the brain
   shell and dust) never light up.

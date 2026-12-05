@@ -2,15 +2,16 @@
 
 [![test](https://github.com/BurnMeDown-AI/vault-brain/actions/workflows/test.yml/badge.svg)](https://github.com/BurnMeDown-AI/vault-brain/actions/workflows/test.yml)
 
-**Watch your AI think through your notes.** Vault Brain is a live 3D view of your
-[Obsidian](https://obsidian.md) vault: notes light up as Claude Code (or a local LM Studio model)
-reads and edits them. Use it in a browser tab or as a live desktop wallpaper.
+**Watch your AI think through your notes.** Vault Brain shows your [Obsidian](https://obsidian.md)
+vault as a living 3D neural network: notes light up, and impulses run along their real links, as
+Claude Code (or a local LM Studio model) reads and edits them. Use it in a browser tab or as a live desktop wallpaper.
 
 **[Try the demo in your browser](https://burnmedown-ai.github.io/vault-brain/)** (made-up data)
 
-[![Notes lighting up in a sample vault as AIs read and edit them](docs/demo.gif)](https://burnmedown-ai.github.io/vault-brain/)
+[![Notes in a sample vault lighting up in a 3D brain as AIs read and edit them, then the Shape menu switching to Galaxy](docs/demo.gif)](https://burnmedown-ai.github.io/vault-brain/)
 
-*A made-up sample vault with scripted AI activity. Blue is Claude Code, purple is LM Studio.*
+*A made-up sample vault. The AI activity is scripted but goes through the same events the Claude Code hook sends.
+Blue is Claude Code, purple is LM Studio, amber is an edit; impulses travel only along real links.*
 
 Everything runs on your computer. No accounts, no packages to install, nothing sent to the internet.
 
@@ -44,27 +45,18 @@ Opening `index.html` by itself shows demo data.
 
 ## Using it
 
-- Ten views, plus colors, under **Settings**. Move the mouse to show the button.
-- Drag to rotate, scroll to zoom, press `f` to toggle the decorative points.
-- Click a note to open it in Obsidian (the vault name must match the folder name).
-- Only Claude Code's own file reads, edits and writes light up a note. Searches, shell commands and
-  other connectors do not.
+Notes are glowing cells, real links are fine fibres, and when an AI reads, edits or writes a note an
+impulse travels along that note's real links (agent color for reads, amber for edits, orange for writes).
 
-## Vault Brain 2 (preview)
-
-A new neural view at <http://127.0.0.1:8765/v2>: notes as glowing cells with dendrites, real links
-as fine fibres, and impulses that travel only along a note's real links when an AI reads, edits or
-writes it (blue/agent color for reads, amber for edits, orange for writes). It has eleven layouts: 3D brain, sphere,
-galaxy and network, plus the v1 shapes under **More shapes** (hollow orb, holo core, DNA helix, cube,
-torus ring, a tree with one limb per top-level folder, flat network). It also has a details panel with Focus, an activity history, and controls
-for glow, particles, depth of field, intensity and quality. The classic page with its ten views stays
-at `/`. Needs WebGL 2; without it the classic page opens. How it works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
-The camera zooms only when you scroll or pinch. Clusters come from your links, not from guesses. The shell and dust particles are decoration and
-never light up. Searches are shown in the activity panel but light no note, because the hook does
-not send search results.
-
-To use it as the wallpaper, change `/` to `/v2` in the address in `wallpaper/index.html`.
+- **Shape** menu at the top: 3D brain, sphere, galaxy, network, or a formed shape (hollow orb, holo
+  core, DNA helix, cube, torus ring, a tree with one limb per top-level folder, flat network).
+- Drag to rotate; scroll or pinch to zoom (the camera never zooms by itself).
+- Click a note for its details, Focus, and Open in Obsidian (the vault name must match the folder name).
+- The settings button (top right) has glow, particles, depth of field, intensity, quality, auto rotate and labels.
+- Only Claude Code's own file reads, edits and writes light up a note. Searches show in the activity
+  panel but light no note, because the hook does not send search results. Clusters come from your
+  links, and the shell and dust particles are decoration that never lights up.
+- Needs WebGL 2 (any current browser). How it works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Desktop wallpaper (optional)
 
@@ -76,7 +68,7 @@ The `wallpaper` folder is a web wallpaper that shows the running viewer, drawn o
 | Windows | Wallpaper Engine or Lively Wallpaper: import `wallpaper/index.html` | Not tested |
 | Linux | Any app that can show a local web page as wallpaper | Not tested |
 
-It uses noticeable processor and battery power. Some views look faint on a high-resolution screen.
+It uses noticeable processor and battery power.
 
 ## LM Studio (optional)
 

@@ -1,220 +1,1054 @@
-<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vault Brain: a live 3D view of your Obsidian vault for Claude Code</title><meta name="description" content="Watch your Obsidian notes light up in 3D as Claude Code or a local LM Studio model reads and edits them. Free, open source, runs on your own computer.">
-<style>html,body{margin:0;height:100%;background:#02040a;overflow:hidden;font:13px ui-monospace,Menlo,monospace;color:#8fd8ff}canvas{display:block;touch-action:none}#hud{position:fixed;left:12px;top:12px;pointer-events:none;line-height:1.6;text-shadow:0 0 8px #07f}#log{position:fixed;right:12px;top:12px;pointer-events:none;text-align:right;line-height:1.6;font-size:11px}@media(max-width:600px){#log{top:auto;bottom:60px;left:12px;right:auto;text-align:left;max-height:4.8em;overflow:hidden}#hud{font-size:11px}}html.wp #hud,html.wp #log,html.wp #gear,html.wp #panel{font-size:1.35vh!important}html.wp #hud,html.wp #log{top:5vh}html.wp #gear{bottom:11vh!important;padding:.6em .9em!important}html.wp #panel{bottom:16vh!important;max-height:70vh;overflow:auto}html.wp #panel :is(input,select,button){font-size:inherit}</style></head>
-<body><canvas id="c"></canvas><div id="hud"><b>VAULT BRAIN</b><div id="mode"></div><div id="ais"></div></div><div id="log"></div><button id="gear" style="position:fixed;left:12px;bottom:12px;background:#061022;color:#8fd8ff;border:1px solid #36a;border-radius:6px;padding:8px 12px;font:inherit">⚙ Settings</button><div id="panel" hidden style="position:fixed;left:12px;bottom:56px;background:#061022ee;border:1px solid #36a;border-radius:8px;padding:12px;line-height:2.2"></div>
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vault Brain: a living neural view of your Obsidian vault</title>
+<meta name="description" content="Your Obsidian notes as a living neural network that lights up as Claude Code or a local LM Studio model reads and edits them. Free, open source, runs on your own computer.">
+<style>
+:root{--glass:rgba(7,12,30,.58);--line:rgba(120,165,255,.17);--text:#d6e6ff;--dim:#8398bb;--accent:#45c2ff;font-size:14px}
+html.wp{font-size:1.2vh}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#02040b;color:var(--text);font:1rem/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block}
+#gl{touch-action:none;cursor:grab}#gl.drag{cursor:grabbing}#gl.hover{cursor:pointer}
+#ui{pointer-events:none}
+.glass{background:var(--glass);border:1px solid var(--line);border-radius:.85rem;box-shadow:0 .6rem 2.4rem rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.05);backdrop-filter:blur(12px) saturate(1.2);-webkit-backdrop-filter:blur(12px) saturate(1.2)}
+html.lite .glass{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(7,12,30,.84)}
+aside,footer{position:fixed}
+h2{margin:0 0 .55rem;font-size:1.05rem;font-weight:600}
+h3{margin:.9rem 0 .35rem;font-size:.72rem;font-weight:600;color:var(--dim);text-transform:uppercase;letter-spacing:.09em}
+button,select{font:inherit;color:inherit}
+button{background:rgba(120,165,255,.08);border:1px solid var(--line);border-radius:.55rem;padding:.4rem .75rem;cursor:pointer}
+button:hover{background:rgba(120,165,255,.18)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.icon{width:2.4rem;height:2.4rem;padding:0;display:grid;place-items:center;background:var(--glass)}
+.icon svg{width:1.15rem;height:1.15rem}
+header{position:fixed;left:1.2rem;right:1.2rem;top:1rem;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:1rem;pointer-events:none}
+header>*{pointer-events:auto}
+.brand{justify-self:start;display:flex;gap:.7rem;align-items:center}
+.brand svg{width:2.8rem;height:2.8rem;filter:drop-shadow(0 0 .45rem #2a8cff)}
+.brand b{display:block;font-size:1.5rem;font-weight:650;line-height:1.1}.brand b span{color:var(--accent)}
+.brand small{color:var(--dim);font-size:.82rem}
+#shapes{position:relative;padding:.3rem;justify-self:center}#shapeBtn{display:flex;align-items:center;gap:.6rem;border:0;background:none;padding:.5rem .9rem;border-radius:.6rem;color:#fff;font-size:.95rem;cursor:pointer}#shapeBtn span{color:var(--dim);font-size:.8rem;letter-spacing:.08em;text-transform:uppercase}#shapeBtn b{font-weight:600;min-width:7.5rem;text-align:left}#shapeBtn svg{width:.7rem;height:.7rem;fill:none;stroke:currentColor;stroke-width:1.6;transition:transform .2s}#shapeBtn[aria-expanded=true] svg{transform:rotate(180deg)}#shapeBtn:hover,#shapeBtn[aria-expanded=true]{background:rgba(120,165,255,.1)}#shapeMenu{position:absolute;top:calc(100% + .5rem);left:50%;transform:translateX(-50%);width:22rem;display:grid;grid-template-columns:1fr 1fr;gap:.15rem;padding:.5rem;z-index:5}#shapeMenu[hidden]{display:none}#shapeMenu .grp{grid-column:1/-1;font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:.5rem .6rem .25rem}#shapeMenu button{display:flex;align-items:center;gap:.6rem;border:0;background:none;padding:.5rem .6rem;border-radius:.55rem;color:var(--text);font-size:.92rem;text-align:left;cursor:pointer}#shapeMenu button i{font-style:normal;width:1.1rem;text-align:center;color:#7fb2ff;opacity:.8}#shapeMenu button:hover,#shapeMenu button:focus-visible{background:rgba(120,165,255,.12);outline:none;color:#fff}#shapeMenu [aria-checked=true]{background:linear-gradient(180deg,rgba(70,120,255,.38),rgba(70,120,255,.14));color:#fff;box-shadow:inset 0 0 0 1px rgba(120,170,255,.35)}
+.right{justify-self:end;display:flex;gap:.5rem;align-items:center}
+.pill{display:flex;align-items:center;gap:.5rem;padding:.5rem .85rem;font-size:.9rem;white-space:nowrap}
+#live i{width:.6rem;height:.6rem;border-radius:50%;background:#2ee6a0;box-shadow:0 0 .6rem #2ee6a0}
+#live.off i{background:#ff5d5d;box-shadow:0 0 .6rem #ff5d5d}#live.demo i{background:#ffd166;box-shadow:0 0 .6rem #ffd166}
+#activity{left:1.2rem;top:5.6rem;width:17.5rem;padding:1rem 1.1rem;max-height:calc(100% - 28.5rem);overflow:auto}
+.empty{color:var(--dim);margin:.2rem 0;font-size:.9rem}
+.agent{display:grid;grid-template-columns:auto 1fr auto;gap:0 .65rem;align-items:baseline;padding:.4rem 0}
+.agent .dot{grid-row:span 2;align-self:center}
+.dot{display:inline-block;width:.8rem;height:.8rem;border-radius:50%;background:currentColor;box-shadow:0 0 .7rem currentColor;flex:none}
+.agent b{font-weight:600;color:var(--text)}
+.agent time,.agent small,#history time{color:var(--dim);font-size:.78rem}
+.agent small{grid-column:2/4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#history{list-style:none;margin:0;padding:0;font-size:.85rem}
+#history li{display:flex;align-items:center;gap:.5rem;padding:.22rem 0}
+#history .dot{width:.5rem;height:.5rem}
+#history span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#history button{all:unset;cursor:pointer;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#history button:hover{color:#fff;text-decoration:underline}
+#controls{left:1.2rem;bottom:4.8rem;width:17.5rem;padding:1rem 1.1rem}
+#controls label{display:grid;grid-template-columns:6.6rem 1fr 2.6rem;align-items:center;gap:.5rem;margin:.35rem 0;font-size:.9rem}
+#controls output{text-align:right;color:var(--dim);font-size:.82rem}
+#controls input[type=range]{width:100%;accent-color:var(--accent)}
+#controls label.tog{grid-template-columns:1fr auto}
+#controls input[type=checkbox]{width:1.1rem;height:1.1rem;accent-color:var(--accent)}
+#controls select{background:rgba(120,165,255,.08);border:1px solid var(--line);border-radius:.45rem;padding:.2rem .4rem;grid-column:2/4}
+#controls option{background:#0a1430}
+#details{right:1.2rem;bottom:4.8rem;width:19rem;padding:1rem 1.1rem;max-height:calc(100% - 11rem);overflow:auto}
+.dh{display:flex;align-items:center;gap:.5rem}.dh h2{margin:0;flex:1}
+.dh button{width:1.9rem;height:1.9rem;padding:0;border:0;background:none;font-size:1.3rem;color:var(--dim)}
+#dName{font-size:1.25rem;font-weight:600;margin:.6rem 0 .1rem;word-break:break-word}
+#dPath{color:var(--dim);font:.8rem ui-monospace,Menlo,monospace;word-break:break-all}
+dl{display:grid;grid-template-columns:auto 1fr;gap:.3rem .8rem;margin:.8rem 0;font-size:.9rem}dt{color:var(--dim)}dd{margin:0}
+.row{display:flex;gap:.5rem}.row button{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:.3rem}.chips button{font-size:.8rem;padding:.2rem .5rem;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+footer{left:1.2rem;right:1.2rem;bottom:1rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:.4rem 1.4rem;padding:.6rem 1.1rem;font-size:.85rem;color:var(--dim)}
+footer span{display:flex;gap:1.2rem;flex-wrap:wrap;align-items:center}
+footer em{font-style:normal;display:flex;align-items:center;gap:.4rem}footer em .dot{width:.6rem;height:.6rem}
+footer b{color:var(--text);font-weight:500}
+html.wp header{top:3.6rem}html.wp #activity{top:8.6rem;max-height:40rem}html.wp footer{bottom:9rem;left:19vw}
+html.wp #controls{left:auto;right:1.2rem;bottom:13rem}html.wp #details{bottom:13rem}
+@media (max-width:820px){#activity,.brand small{display:none}header{grid-template-columns:1fr auto}#controls{bottom:6.5rem}#details{left:1.2rem;width:auto}}
+</style></head>
+<body>
+<canvas id="gl"></canvas><canvas id="ui"></canvas>
+<header>
+ <div class="brand"><svg viewBox="0 0 48 48" fill="none" stroke="#5cc8ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 7c-4-2-9 0-10 5-5 1-7 6-5 10-3 4-2 10 3 12 1 5 6 7 12 5z"/><path d="M26 7c4-2 9 0 10 5 5 1 7 6 5 10 3 4 2 10-3 12-1 5-6 7-12 5z"/><path d="M13 17h5l3 4M35 17h-5l-3 4M12 28h6l3-3M36 28h-6l-3-3M22 13v26M26 13v26" stroke-width="1.4" opacity=".8"/><g fill="#a8e8ff" stroke="none"><circle cx="13" cy="17" r="1.9"/><circle cx="35" cy="17" r="1.9"/><circle cx="12" cy="28" r="1.9"/><circle cx="36" cy="28" r="1.9"/></g></svg>
+  <div><b>Vault <span>Brain</span></b><small>Obsidian · Live AI Memory Visualization</small></div></div>
+ <div id="shapes" class="glass">
+  <button id="shapeBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="shapeMenu"><span>Shape</span><b id="shapeName">3D Brain</b><svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button>
+  <div id="shapeMenu" class="glass" role="menu" aria-label="Shape" hidden>
+   <div class="grp">Neural</div><button role="menuitemradio" data-shape="brain"><i>&#x2766;</i>3D Brain</button><button role="menuitemradio" data-shape="sphere"><i>&#x25CF;</i>Sphere</button><button role="menuitemradio" data-shape="galaxy"><i>&#x2735;</i>Galaxy</button><button role="menuitemradio" data-shape="network"><i>&#x2058;</i>Network</button>
+   <div class="grp">Formed</div><button role="menuitemradio" data-shape="hollow"><i>&#x25CB;</i>Hollow orb</button><button role="menuitemradio" data-shape="core"><i>&#x25CE;</i>Holo core</button><button role="menuitemradio" data-shape="helix"><i>&#x2E3E;</i>DNA helix</button><button role="menuitemradio" data-shape="cube"><i>&#x25A2;</i>Cube</button><button role="menuitemradio" data-shape="torus"><i>&#x2B2D;</i>Torus ring</button><button role="menuitemradio" data-shape="tree"><i>&#x2E19;</i>Tree (folders)</button><button role="menuitemradio" data-shape="flat"><i>&#x25A6;</i>Flat network</button>
+  </div>
+ </div>
+ <div class="right">
+  <span id="live" class="pill glass"><i></i><span>Connecting…</span></span>
+  <span id="vault" class="pill glass" hidden></span>
+  <button id="gearBtn" class="icon glass" aria-label="View controls" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  <button id="fsBtn" class="icon glass" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+ </div>
+</header>
+<aside id="activity" class="glass" aria-live="polite"><h2>AI Activity</h2><div id="agents"><p class="empty">Waiting for AI activity…</p></div><h3>Recent</h3><ol id="history"></ol></aside>
+<aside id="controls" class="glass"><h2>View Controls</h2>
+ <label>Glow<input type="range" id="glow" min="0" max="1" step="0.01"><output></output></label>
+ <label>Particles<input type="range" id="particles" min="0" max="1" step="0.01"><output></output></label>
+ <label>Depth<input type="range" id="depth" min="0" max="1" step="0.01"><output></output></label>
+ <label>Intensity<input type="range" id="intensity" min="0" max="1" step="0.01"><output></output></label>
+ <label>Quality<select id="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+ <label class="tog">Auto rotate<input type="checkbox" id="rotate"></label>
+ <label class="tog">Labels<input type="checkbox" id="labels"></label>
+</aside>
+<aside id="details" class="glass" hidden>
+ <div class="dh"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5cc8ff" stroke-width="1.8"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M8 13h8M8 17h6"/></svg><h2>Memory Details</h2><button id="closeBtn" aria-label="Close details">×</button></div>
+ <div id="dName"></div><div id="dPath"></div>
+ <dl><dt>Connections</dt><dd id="dLinks"></dd><dt>Cluster</dt><dd id="dCluster"></dd><dt>Last accessed</dt><dd id="dLast"></dd></dl>
+ <div class="row"><button id="focusBtn">Focus</button><button id="openBtn">Open in Obsidian</button></div>
+ <h3>Linked notes</h3><div id="dLinked" class="chips"></div>
+</aside>
+<footer id="bar" class="glass"><span id="stats"></span><span id="legend"></span></footer>
 <script>
-// Desktop wallpaper renderer: the subset of the 2D canvas API this page uses, drawn with WebGL.
-// 2D canvas rasterises thousands of lines on the processor; here the graphics chip does it.
-// shortcut: only what this page calls is supported; a new canvas call in the drawing code must be added here.
-function glContext(cv){
-const gl=cv.getContext('webgl',{alpha:false,antialias:false,powerPreference:'low-power'});if(!gl)return null;
-cv.addEventListener('webglcontextlost',e=>e.preventDefault());cv.addEventListener('webglcontextrestored',()=>location.reload());
-const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o},pr=gl.createProgram();
-gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec2 p,u;attribute vec4 c;uniform vec2 s;varying vec2 v;varying vec4 k;void main(){gl_Position=vec4(p.x/s.x*2.-1.,1.-p.y/s.y*2.,0,1);v=u;k=c;}'));
-gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,'precision mediump float;uniform sampler2D t;varying vec2 v;varying vec4 k;void main(){gl_FragColor=texture2D(t,v)*k;}'));
-gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(pr));gl.useProgram(pr);
-const MAX=60000,buf=new Float32Array(MAX*8);let n=0,cur=null,add=true,d=1,W=1,H=1,path=[],dash=[],words=[],shown='';
-gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,buf.byteLength,gl.DYNAMIC_DRAW);
-[['p',2,0],['u',2,8],['c',4,16]].forEach(([name,size,off])=>{const l=gl.getAttribLocation(pr,name);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,size,gl.FLOAT,false,32,off)});
-const res=gl.getUniformLocation(pr,'s');gl.enable(gl.BLEND);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
-function texture(mip){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mip?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);for(const w of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,w,gl.CLAMP_TO_EDGE);cur=null;return t}
-const atlas=document.createElement('canvas');atlas.width=atlas.height=1024;const ax=atlas.getContext('2d'),sprites=new WeakMap();let slot=0,sheet=null;
-function sprite(img){let s=sprites.get(img);if(s)return s;flush();const i=slot++%64,x=i%8*128+32,y=(i>>3)*128+32;ax.clearRect(x-32,y-32,128,128);
-if(img.width===1){ax.fillStyle='#fff';ax.fillRect(x-32,y-32,128,128)}else ax.drawImage(img,x,y,64,64);
-sheet=sheet||texture(true);gl.bindTexture(gl.TEXTURE_2D,sheet);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,atlas);gl.generateMipmap(gl.TEXTURE_2D);cur=null;
-s={t:sheet,u:x/1024,v:y/1024,w:64/1024};sprites.set(img,s);return s}
-const solid=document.createElement('canvas');solid.width=solid.height=1;solid.getContext('2d').fillStyle='#fff';solid.getContext('2d').fillRect(0,0,1,1);
-const disc=document.createElement('canvas');disc.width=disc.height=64;{const x=disc.getContext('2d');x.fillStyle='#fff';x.beginPath();x.arc(32,32,31,0,6.2832);x.fill()}
-function flush(){if(!n)return;gl.bindTexture(gl.TEXTURE_2D,cur);gl.blendFunc(gl.ONE,add?gl.ONE:gl.ONE_MINUS_SRC_ALPHA);gl.bufferSubData(gl.ARRAY_BUFFER,0,buf.subarray(0,n*8));gl.drawArrays(gl.TRIANGLES,0,n);n=0}
-function use(t,need){if(t!==cur||n+need>MAX){flush();cur=t}}
-function v(x,y,u,w,c,a){const i=n++*8,k=c[3]*a;buf[i]=x;buf[i+1]=y;buf[i+2]=u;buf[i+3]=w;buf[i+4]=c[0]*k;buf[i+5]=c[1]*k;buf[i+6]=c[2]*k;buf[i+7]=k}
-const cache=new Map();
-function color(s){let c=cache.get(s);if(c)return c;if(s[0]==='#'){const h=s.length===4?s.replace(/\w/g,'$&$&'):s;c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).concat(1)}else{const p=s.slice(s.indexOf('(')+1,-1).split(',').map(Number);c=[p[0]/255,p[1]/255,p[2]/255,p.length>3?p[3]:1]}if(cache.size>4000)cache.clear();cache.set(s,c);return c}
-function quad(s,x,y,w,h,c,a){use(s.t,6);const l=s.u,r=l+s.w,t0=s.v,t1=t0+(s.h??s.w);v(x,y,l,t0,c,a);v(x+w,y,r,t0,c,a);v(x,y+h,l,t1,c,a);v(x+w,y,r,t0,c,a);v(x+w,y+h,r,t1,c,a);v(x,y+h,l,t1,c,a)}
-const full=t=>({t,u:0,v:1,w:1,h:-1}); // a rendered layer, which GL stores upside down
-// A line is two soft-edged strips, so thin lines stay smooth without multisampling.
-function segment(s,x0,y0,x1,y1,c,w,a){const dx=x1-x0,dy=y1-y0,l=Math.hypot(dx,dy);if(!l)return;const m=s.u+s.w/2,mv=s.v+s.w/2,h=Math.max(w*d,1)/d,ox=-dy/l*h,oy=dx/l*h,k=a*.85*Math.min(1,w*d);use(s.t,12); // .85: separate segments add up where they cross, one big 2D path did not
-for(const q of[1,-1]){v(x0,y0,m,mv,c,k);v(x1,y1,m,mv,c,k);v(x0+ox*q,y0+oy*q,m,mv,c,0);v(x1,y1,m,mv,c,k);v(x1+ox*q,y1+oy*q,m,mv,c,0);v(x0+ox*q,y0+oy*q,m,mv,c,0)}}
-const white=[1,1,1,1];
-// text goes on a plain canvas laid over the top
-const tx=document.createElement('canvas'),t2=tx.getContext('2d');tx.style.cssText='position:fixed;left:0;top:0;pointer-events:none';cv.after(tx);
-let levels=[],scene=null;
-function target(l){flush();gl.bindFramebuffer(gl.FRAMEBUFFER,l?l.f:null);gl.viewport(0,0,l?l.w:cv.width,l?l.h:cv.height)}
-function layer(w,h){const t=texture();gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);return{t,f,w,h}}
-function build(){levels=[];let w=cv.width,h=cv.height;scene=layer(w,h);while(w>Math.ceil(W/16)){w=Math.ceil(w/2);h=Math.ceil(h/2);levels.push(layer(w,h))}}
-const g={fillStyle:'#000',strokeStyle:'#000',lineWidth:1,globalAlpha:1,globalCompositeOperation:'source-over',lineDashOffset:0,font:'10px sans-serif',textAlign:'left',
-setTransform(k){d=k;W=cv.width/d;H=cv.height/d;tx.width=cv.width;tx.height=cv.height;tx.style.width=W+'px';tx.style.height=H+'px';t2.setTransform(d,0,0,d,0,0);levels=[];shown=''},
-begin(){if(!levels.length)build();target(scene);gl.uniform2f(res,W,H)},
-end(){flush();const now=JSON.stringify(words);if(now!==shown){shown=now;t2.clearRect(0,0,W,H);for(const[s,x,y,font,align,fill,alpha]of words){t2.font=font;t2.textAlign=align;t2.fillStyle=fill;t2.globalAlpha=alpha;t2.fillText(s,x,y)}}words=[]},
-mode(){const a=this.globalCompositeOperation==='lighter';if(a!==add){flush();add=a}},
-bloom(){this.mode();flush();let from=scene.t;add=false;for(const l of levels){target(l);quad(full(from),0,0,W,H,white,1);flush();from=l.t}
-target(null);add=false;quad(full(scene.t),0,0,W,H,white,1);flush();add=true;const mid=levels.find(l=>l.w<=Math.ceil(W/4))||levels[0];quad(full(mid.t),0,0,W,H,white,.3);quad(full(from),0,0,W,H,white,.38);flush()},
-setLineDash(x){dash=x},
-beginPath(){path=[]},
-moveTo(x,y){path.push({p:[x,y]})},
-lineTo(x,y){if(path.length)path[path.length-1].p.push(x,y);else this.moveTo(x,y)},
-quadraticCurveTo(mx,my,x,y){const p=path[path.length-1].p,a=p[p.length-2],b=p[p.length-1];for(let i=1;i<=8;i++){const t=i/8,s=1-t;p.push(s*s*a+2*s*t*mx+t*t*x,s*s*b+2*s*t*my+t*t*y)}},
-arc(x,y,r,a0,a1){const span=Math.min(6.2832,a1-a0),k=Math.max(10,Math.min(600,Math.ceil(r*span/6))),p=[];for(let i=0;i<=k;i++){const a=a0+span*i/k;p.push(x+Math.cos(a)*r,y+Math.sin(a)*r)}path.push({p,x,y,r})},
-stroke(){this.mode();const s=sprite(solid),c=color(this.strokeStyle),w=this.lineWidth,a=this.globalAlpha,total=dash.reduce((m,x)=>m+x,0);
-for(const{p}of path){let i=0,left=0;if(total){let o=((this.lineDashOffset%total)+total)%total;while(o>=dash[i]){o-=dash[i];i=(i+1)%dash.length}left=dash[i]-o}
-for(let j=2;j<p.length;j+=2){const x0=p[j-2],y0=p[j-1],x1=p[j],y1=p[j+1];if(!total){segment(s,x0,y0,x1,y1,c,w,a);continue}
-const len=Math.hypot(x1-x0,y1-y0);let at=0;while(at<len){const step=Math.min(left,len-at);if(i%2===0)segment(s,x0+(x1-x0)*at/len,y0+(y1-y0)*at/len,x0+(x1-x0)*(at+step)/len,y0+(y1-y0)*(at+step)/len,c,w,a);at+=step;left-=step;if(left<=1e-6){i=(i+1)%dash.length;left=dash[i]}}}}},
-fill(){this.mode();const c=color(this.fillStyle),t=sprite(disc);for(const q of path)if(q.r)quad(t,q.x-q.r,q.y-q.r,q.r*2,q.r*2,c,this.globalAlpha)},
-fillRect(x,y,w,h){this.mode();const f=this.fillStyle;if(typeof f==='string')return quad(sprite(solid),x,y,w,h,color(f),this.globalAlpha);
-// radial gradient: rings of triangles with one colour per ring (this page only fills round ones)
-const s=sprite(solid),ring=[[0,f.stops[0][1]],...f.stops.map(([o,c])=>[f.r0+(f.r1-f.r0)*o,c])],N=64,a=this.globalAlpha,m=s.u+s.w/2,mv=s.v+s.w/2;
-for(let j=1;j<ring.length;j++){const[ra,sa]=ring[j-1],[rb,sb]=ring[j],ca=color(sa),cb=color(sb);for(let i=0;i<N;i++){const p=i/N*6.2832,q=(i+1)/N*6.2832,P=(r,t,c)=>v(f.x+Math.cos(t)*r,f.y+Math.sin(t)*r,m,mv,c,a);use(s.t,6);P(ra,p,ca);P(rb,p,cb);P(rb,q,cb);P(ra,p,ca);P(rb,q,cb);P(ra,q,ca)}}},
-createRadialGradient(x,y,r0,x1,y1,r1){const o={x,y,r0,r1,stops:[],addColorStop(at,c){o.stops.push([at,c])}};return o},
-drawImage(img,x,y,w,h){this.mode();quad(sprite(img),x,y,w,h,white,this.globalAlpha)},
-fillText(s,x,y){words.push([s,Math.round(x),Math.round(y),this.font,this.textAlign,this.fillStyle,this.globalAlpha])},
-measureText(s){t2.font=this.font;return t2.measureText(s)}};
-return g}
-</script>
-<script>
-// desktop mode (the WallpaperMachine wallpaper adds #wallpaper)
-const WP=location.hash==='#wallpaper';if(WP)document.documentElement.classList.add('wp');
-const cv=document.getElementById('c'),g=WP&&glContext(cv)||cv.getContext('2d');let W,H,N=[],E=[],P=[],ry=0,base=0,rx=-.25,zoom=location.hash==='#wallpaper'?.88:1,drag=null;
-function size(){const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;cv.style.width=W+'px';cv.style.height=H+'px';g.setTransform(d,0,0,d,0,0)}addEventListener('resize',size);size();
-function demo(){const f=['Projects','Ideas','Hardware','Research','Journal','Code'],nodes=[],links=[];for(let i=0;i<220;i++)nodes.push({id:i,name:f[i%6]+'/Note '+i,folder:f[i%6]});for(let i=1;i<220;i++){let j=i>6?i-6*(1+Math.floor(Math.random()*Math.floor(i/6))):0;links.push([i,j]);if(Math.random()<.35)links.push([i,Math.floor(Math.random()*i)])}return{nodes,links}}
-const DEF={base:'#2864e6',bg:'#02040a','Claude Code':'#12b4ff','LM Studio':'#a83cff'};let T={...DEF};
-try{const saved=JSON.parse(localStorage.getItem('vaultBrainTheme'))||{};for(const k in DEF)if(/^#[0-9a-f]{6}$/i.test(saved[k]))T[k]=saved[k]}catch{}
-const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),tint=(h,a,w=0)=>`rgba(${rgb(h).map(c=>Math.round(c+(255-c)*w))},${a})`;
-let view='orb';try{const v=localStorage.getItem('vaultBrainView');if(['orb','hollow','brain','core','galaxy','helix','cube','torus','tree','flat'].includes(v))view=v}catch{}
-let F=[];const A=new Map();
-function paint(a,name){const c=T[name]||['#a8c4ff','#c0b0ff','#a0e8f0'][a.n%3];a.c=c;a.glow=glow(tint(c,1).replace(/1\)$/,''),tint(c,1,.45));a.el.style.color=c}
-function agent(name){let a=A.get(name);if(!a){const el=document.createElement('div');el.textContent='◉ '+name;document.getElementById('ais').append(el);a={el,n:A.size,k:-1,t:0,last:null};paint(a,name);A.set(name,a)}return a}
-// Brain outline. +z is the front, +y is down, x is left/right.
-let C=[],CE=[],SP=[],fill=true,prev=0;
-// Side profile of a brain: u runs front (-) to back (+), v runs down.
-const pts=t=>t.split(' ').map(q=>q.split(',').map(Number));
-const CORTEX=pts('-1.1,0 -1.07,-.26 -.9,-.53 -.6,-.71 -.2,-.8 .25,-.78 .66,-.64 .96,-.4 1.11,-.1 1.08,.12 .9,.27 .62,.27 .42,.28 .27,.42 .02,.51 -.3,.5 -.52,.39 -.62,.23 -.6,.13 -.8,.19 -1.02,.14 -1.1,0'),
-FISSURE=pts('-.6,.14 -.38,.13 -.12,.05 .16,-.01 .36,-.12 .46,-.24'),CENTRAL=pts('.04,-.8 -.06,-.62 .05,-.45 -.1,-.28 -.08,-.1 -.16,.01'),
-STEM=pts('.15,.45 .22,.66 .31,.94 .46,.93 .43,.66 .44,.4');
-const smooth=l=>{const o=[l[0]];for(let i=0;i<l.length-1;i++){const a=l[i-1]||l[i],b=l[i],c=l[i+1],d=l[i+2]||c;for(let j=1;j<=5;j++){const t=j/5;o.push([0,1].map(k=>.5*(2*b[k]+(c[k]-a[k])*t+(2*a[k]-5*b[k]+4*c[k]-d[k])*t*t+(3*b[k]-a[k]-3*c[k]+d[k])*t*t*t)))}}return o};
-CORTEX.splice(0,CORTEX.length,...smooth(CORTEX));FISSURE.splice(0,FISSURE.length,...smooth(FISSURE));CENTRAL.splice(0,CENTRAL.length,...smooth(CENTRAL));
-function dist(u,v,line){let best=9;for(let i=1;i<line.length;i++){const[a,b]=line[i-1],[c,d]=line[i],x=c-a,y=d-b,t=Math.max(0,Math.min(1,((u-a)*x+(v-b)*y)/(x*x+y*y||1)));best=Math.min(best,Math.hypot(u-a-x*t,v-b-y*t))}return best}
-function inside(u,v){let c=false;for(let i=0,j=CORTEX.length-1;i<CORTEX.length;j=i++){const[a,b]=CORTEX[i],[x,y]=CORTEX[j];if((b>v)!==(y>v)&&u<(x-a)*(v-b)/(y-b)+a)c=!c}return c}
-const thick=(u,v)=>.05+.66*Math.sqrt(Math.min(1,(inside(u,v)?dist(u,v,CORTEX):0)/.45));
-function brain(){C=[];CE=[];const seen=new Map();
-const vert=(u,v,side,t,nu,nv)=>{const key=[u.toFixed(3),v.toFixed(3),side,t.toFixed(2)].join();let q=seen.get(key);if(!q){const m=Math.hypot(1,nu,nv);q={x:side*t,y:v,z:-u,u:side/m,v:nv/m,w:-nu/m,used:false};seen.set(key,q);C.push(q)}return q};
-const onCortex=(u,v,side)=>{const e=.04;return vert(u,v,side,thick(u,v),-(thick(u+e,v)-thick(u-e,v))/(2*e),-(thick(u,v+e)-thick(u,v-e))/(2*e))};
-// draw a polyline as short segments on a surface
-const stroke=(line,put,bold)=>{for(let i=1;i<line.length;i++){const[a,b]=line[i-1],[c,d]=line[i],k=Math.ceil(Math.hypot(c-a,d-b)/.035)||1;let last=put(a,b);for(let j=1;j<=k;j++){const q=put(a+(c-a)*j/k,b+(d-b)*j/k);CE.push([last,q,bold]);last=q}}};
-const f=(u,v)=>Math.sin(15*u+2.4*Math.sin(10*v+1))+Math.sin(16*v+2.6*Math.sin(9.5*u)),h=.025;
-for(const side of[-1,1]){
-// folds: contour lines of a wavy function give long winding grooves
-for(let u=-1.14;u<1.14;u+=h)for(let v=-.84;v<.54;v+=h){const c=[[u,v],[u+h,v],[u+h,v+h],[u,v+h]],val=c.map(q=>f(...q)),cut=[];for(let i=0;i<4;i++){const j=(i+1)%4;if((val[i]>0)!==(val[j]>0)){const[a,b]=i<j?[i,j]:[j,i],t=val[a]/(val[a]-val[b]);cut.push([c[a][0]+(c[b][0]-c[a][0])*t,c[a][1]+(c[b][1]-c[a][1])*t])}}
-for(let i=0;i+1<cut.length;i+=2){const[a,b]=[cut[i],cut[i+1]];if([a,b].every(q=>inside(...q)&&dist(...q,CORTEX)>.035&&dist(...q,FISSURE)>.055&&dist(...q,CENTRAL)>.045))CE.push([onCortex(...a,side),onCortex(...b,side),0])}}
-if(side>0)stroke(CORTEX,(u,v)=>vert(u,v,0,0,0,0),1);
-stroke(FISSURE,(u,v)=>onCortex(u,v,side),0);stroke(CENTRAL,(u,v)=>onCortex(u,v,side),0);
-// cerebellum: fine curved stripes
-for(let k=-4;k<=4;k++){const line=[],y=k/4.6,w=Math.sqrt(1-y*y);for(let i=0;i<=12;i++){const a=i/12*2-1;line.push([.68+a*w*.37,.47+y*.2+.05*(1-a*a)])}
-stroke(line,(u,v)=>{const a=(u-.68)/.37,b=(v-.47)/.22;return vert(u,v,side,.04+.44*Math.sqrt(Math.max(0,1-a*a-b*b*.8)),a*.8,b)},0)}
-stroke(STEM,(u,v)=>vert(u,v,side,.09,0,0),0)}}
-// A glowing orb: mostly shell, with some points inside. Real notes take their places first.
-function orb(hollow){const size=Math.max(3000,N.length);C=[];while(C.length<size){const a=Math.random()*6.2832,v=Math.random()*2-1,q=Math.sqrt(1-v*v),u=q*Math.cos(a),w=q*Math.sin(a),r=hollow||Math.random()<.7?.93+Math.random()*.07:Math.cbrt(Math.random())*.9;C.push({x:u*r,y:v*r,z:w*r,u,v,w,used:false})}
-CE=[];C.forEach((a,i)=>{const near=[[.05],[.05],[.05]];for(let j=0;j<C.length;j++){if(j===i)continue;const b=C[j],d=(a.x-b.x)**2+(a.y-b.y)**2+(a.z-b.z)**2;if(d<near[2][0]){near[2]=[d,b];near.sort((m,n)=>m[0]-n[0])}}near.forEach(m=>{if(m[1])CE.push([a,m[1],0])})});}
-// Holo core: nested rings that turn at different speeds, around a small sphere.
-function core(){C=[];CE=[];const add=(x,y,z,spin)=>{const q={x,y,z,u:0,v:0,w:0,spin,used:false};C.push(q);return q};
-[[1.08,0,.00012,150,0],[.98,.08,-.0002,120,1],[.84,-.06,.0003,100,0],[.7,.12,-.00045,80,1],[.52,-.1,.0006,60,0]].forEach(([r,z,spin,count,gaps],k)=>{const ring=Array.from({length:count},(_,i)=>{const a=i/count*6.2832;return add(Math.cos(a)*r,Math.sin(a)*r,z,spin)});
-ring.forEach((a,i)=>{if(gaps&&(i%(count/4))>count/4*.7)return;CE.push([a,ring[(i+1)%count],k%2?0:1]);if(i%5===0){const t=i/count*6.2832,l=r-(i%20===0?.09:.045);CE.push([a,add(Math.cos(t)*l,Math.sin(t)*l,z,spin),0])}})});
-for(const[r,axis]of[[.62,0],[.9,1]]){const ring=Array.from({length:130},(_,i)=>{const a=i/130*6.2832,u=Math.cos(a)*r,v=Math.sin(a)*r;return axis?add(u,v*.35,v*.94,0):add(v*.35,u,v*.94,0)});ring.forEach((a,i)=>{if(i%26<19)CE.push([a,ring[(i+1)%130],0])})}
-const inner=Array.from({length:260},(_,i)=>{const y=1-2*(i+.5)/260,q=Math.sqrt(1-y*y),a=i*2.39996;return add(Math.cos(a)*q*.3,y*.3,Math.sin(a)*q*.3,.0009)});
-inner.forEach((a,i)=>{for(const d of[8,13])if(inner[i+d])CE.push([a,inner[i+d],0])})}
-// More views. Each fills C (points) and CE (links).
-let TIPS=[];
-const pt=(x,y,z,extra)=>{const q={x,y,z,u:0,v:0,w:0,used:false,...extra};C.push(q);return q},join=(a,b,bold=0)=>CE.push([a,b,bold]),jit=a=>(Math.random()-.5)*a;
-function linkNear(k,max){const cell=Math.sqrt(max),grid=new Map(),key=(a,b,c)=>a+','+b+','+c,at=q=>[q.x,q.y,q.z].map(v=>Math.floor(v/cell));C.forEach(q=>{const id=key(...at(q));(grid.get(id)||grid.set(id,[]).get(id)).push(q)});
-C.forEach(a=>{const[i,j,l]=at(a),near=[];for(let x=-1;x<2;x++)for(let y=-1;y<2;y++)for(let z=-1;z<2;z++)for(const b of grid.get(key(i+x,j+y,l+z))||[]){const d=(a.x-b.x)**2+(a.y-b.y)**2+(a.z-b.z)**2;if(b!==a&&d<max)near.push([d,b])}near.sort((m,n)=>m[0]-n[0]).slice(0,k).forEach(m=>join(a,m[1]))})}
-function galaxy(){for(let i=0;i<2000;i++){const arm=i%3,r=.1+Math.pow(Math.random(),.8)*1.05,a=arm*2.0944+r*3.6+jit(.55);pt(Math.cos(a)*r+jit(.05),jit(.14*(1.2-r)),Math.sin(a)*r+jit(.05))}
-for(let i=0;i<600;i++){const a=Math.random()*6.2832,r=Math.abs(jit(.3)+jit(.3));pt(Math.cos(a)*r,jit(.2)*(1-r*2),Math.sin(a)*r)}for(let i=0;i<160;i++){const a=Math.random()*6.2832,r=Math.sqrt(Math.random())*1.18;pt(Math.cos(a)*r,jit(.1),Math.sin(a)*r)}linkNear(2,.012)}
-function helix(){const n=230,strand=[0,3.1416].map(o=>Array.from({length:n},(_,i)=>{const t=i/(n-1),a=t*18.85+o;return pt(Math.cos(a)*.45,t*1.76-.88,Math.sin(a)*.45)}));
-strand.forEach(l=>l.forEach((q,i)=>{if(i)join(l[i-1],q,1)}));for(let i=3;i<n;i+=6){let last=strand[0][i];const a=strand[0][i],b=strand[1][i];for(let k=1;k<=8;k++){const q=k===8?b:pt(a.x+(b.x-a.x)*k/8,a.y,a.z+(b.z-a.z)*k/8);join(last,q);last=q}}
-[.35,.405].forEach(r=>[0,3.1416].forEach((o,s2)=>{let last;strand[s2].forEach((q,i)=>{const t=i/(n-1),a=t*18.85+o,w=pt(Math.cos(a)*r,q.y,Math.sin(a)*r);if(last)join(last,w);if(i%5===0)join(w,q);last=w})}));
-strand.forEach(l=>l.forEach(q=>{for(let k=0;k<2;k++){const d=pt(q.x+jit(.16),q.y+jit(.06),q.z+jit(.16));join(q,d)}}))}
-function cube(){const V=h=>[0,1,2,3,4,5,6,7].map(i=>[i&1?h:-h,i&2?h:-h,i&4?h:-h]);
-const line=(a,b,k,bold)=>{let last;for(let i=0;i<=k;i++){const q=pt(...[0,1,2].map(j=>a[j]+(b[j]-a[j])*i/k));if(last)join(last,q,bold);last=q}};
-const edges=(h,k,bold)=>{const v=V(h);for(let i=0;i<8;i++)for(const bit of[1,2,4])if(!(i&bit))line(v[i],v[i|bit],k,bold)};
-edges(.68,44,1);edges(.4,26,1);edges(.17,12,0);V(.68).forEach((a,i)=>line(a,V(.4)[i],14,0));
-for(let t=-.34;t<.5;t+=.34)for(const side of[-.68,.68])for(let axis=0;axis<3;axis++){const a=[t,t,t],b=[t,t,t],o=(axis+1)%3,f=(axis+2)%3;a[f]=b[f]=side;a[o]=b[o]=t;a[axis]=-.68;b[axis]=.68;line(a,b,22,0)}}
-function torus(){const A=110,B=24,ring=Array.from({length:A},(_,i)=>Array.from({length:B},(_,j)=>{const a=i/A*6.2832,b=j/B*6.2832+i*.06,r=.82+.28*Math.cos(b);return pt(Math.cos(a)*r,.28*Math.sin(b),Math.sin(a)*r)}));
-ring.forEach((l,i)=>l.forEach((q,j)=>{if((i+j)%2===0)join(q,l[(j+1)%B]);if(j%2===0)join(q,ring[(i+1)%A][j],j%8===0?1:0)}))}
-// one limb per top-level folder (more than 12 folders share limbs)
-function tree(){const names=[...new Set(N.map(n=>n.folder))].sort(),count=Math.min(12,Math.max(5,names.length));TIPS=[];
-const branch=(a,b,k,folder,bold)=>{let last=pt(...a,{folder});const bend=[jit(.12),jit(.08),jit(.12)];for(let i=1;i<=k;i++){const t=i/k,q=pt(...[0,1,2].map(j=>a[j]+(b[j]-a[j])*t+bend[j]*Math.sin(t*3.1416)),{folder});join(last,q,bold);for(let m=0;m<(bold?1:2);m++)join(q,pt(q.x+jit(.1),q.y+jit(.1),q.z+jit(.1),{folder}));last=q}};
-branch([0,1,0],[0,.35,0],30,-1,1);for(const d of[-.045,.045]){branch([d*2.4,1,0],[d*.3,.35,0],30,-1,0);branch([0,1,d*2.4],[0,.35,d*.3],30,-1,0)}
-for(let f=0;f<count;f++){const a=f*2.39996,t=count>1?f/(count-1):0,r=.35+.55*Math.sin(.4+t*2.3),end=[Math.cos(a)*r,.2-1.0*Math.sin(t*3.1416*.8+.35)+jit(.15),Math.sin(a)*r];branch([0,.35+t*.1,0],end,26,f,1);branch([.025,.38+t*.1,.02],end,22,f,0);
-for(let c=0;c<14;c++){const s=.35+Math.random()*.65,from=[end[0]*s,.4+(end[1]-.4)*s,end[2]*s];branch(from,[from[0]+jit(.55),from[1]-Math.random()*.32,from[2]+jit(.55)],12,f,0)}
-const label=names.filter((_,i)=>i%count===f).join(', ');if(label)TIPS.push({x:end[0],y:end[1]-.08,z:end[2],u:0,v:0,w:0,label:label.slice(0,28)})}
-N.forEach(n=>n.limb=names.indexOf(n.folder)%count)}
-// circuit-board style web, flat and with fewer points so it is lighter to draw
-function flat(){const step=.058,grid=new Map();for(let i=-21;i<=21;i++)for(let j=-15;j<=15;j++)if(Math.random()<.8)grid.set(i+','+j,pt(i*step,j*step,jit(.02)));
-grid.forEach((q,id)=>{const[i,j]=id.split(',').map(Number);for(const[di,dj]of[[1,0],[0,1],[1,1]]){const b=grid.get((i+di)+','+(j+dj));if(b&&Math.random()<(di&&dj?.08:.24))join(q,b,0)}})
-const cells=[...grid.keys()];for(let t=0;t<46;t++){let[i,j]=cells[Math.random()*cells.length|0].split(',').map(Number),dir=Math.random()*4|0,last=grid.get(i+','+j);for(let k=0;k<14;k++){if(k%5===4)dir=(dir+(Math.random()<.5?1:3))%4;i+=[1,0,-1,0][dir];j+=[0,1,0,-1][dir];if(Math.abs(i)>21||Math.abs(j)>15)break;let q=grid.get(i+','+j);if(!q){q=pt(i*step,j*step,0);grid.set(i+','+j,q)}join(last,q,1);last=q}}}
-const VIEWS={orb:['Orb'],hollow:['Hollow orb'],brain:['Brain'],core:['Holo core'],galaxy:['Galaxy'],helix:['DNA helix'],cube:['Cube'],torus:['Torus ring'],tree:['Tree'],flat:['Flat network']};
-function shape(){C=[];CE=[];TIPS=[];const make={brain,core,galaxy,helix,cube,torus,tree,flat}[view];if(make)make();else orb(view==='hollow');const fit={tree:.84,core:.92,galaxy:.94}[view];if(fit)for(const q of new Set([...C,...TIPS])){q.x*=fit;q.y*=fit;q.z*=fit}
-while(C.filter(c=>!c.used).length<N.length){const a=C[Math.random()*C.length|0];C.push({...a,x:a.x*.93,y:a.y*.93,z:a.z+Math.random()*.06-.03,used:false})}
-N.forEach(n=>{n.home=n.home||{x:n.x,y:n.y,z:n.z};const h=n.home;let best,bd=1e9;for(const c of C){if(c.used||(view==='tree'&&c.folder!==n.limb))continue;const d=(c.x-h.x)**2+(c.y-h.y)**2+(c.z-h.z)**2;if(d<bd){bd=d;best=c}}if(!best)best=C.find(c=>!c.used);best.used=true;Object.assign(n,{x:best.x,y:best.y,z:best.z,u:best.u,v:best.v,w:best.w,spin:best.spin})});
-SP=Array.from({length:view==='flat'?150:130},()=>({e:Math.random()*CE.length|0,t:Math.random()}))}
-// Filler is decoration only: it never lights up as AI activity.
-function drawFiller(){if(!fill)return;C.forEach(proj);
-{const bins=[[],[],[],[],[],[],[],[]];for(const e of CE)bins[e[2]?6+Math.min(1,(e[0].lum+e[1].lum)|0):Math.min(5,(e[0].lum+e[1].lum)*3|0)].push(e);
-bins.forEach((list,b)=>{const edge=b>5,k=edge?b-6:b;g.strokeStyle=edge?tint(T.base,.45+k*.3,.1):tint(T.base,Math.min(.9,(.04+k*.042)*(view==='flat'||view==='tree'?2.6:1)),k*.1);g.lineWidth=(edge?1.8:.5+k*.1)*Math.sqrt(zoom);g.beginPath();for(const[a,c]of list){g.moveTo(a.X,a.Y);g.lineTo(c.X,c.Y)}g.stroke()})}
-for(let i=0;i<C.length;i++){const c=C[i];if(c.used)continue;const r=(1+2*c.lum)*c.p*Math.sqrt(zoom)*sc();g.globalAlpha=.07+.36*c.lum;g.drawImage(cool,c.X-r,c.Y-r,r*2,r*2)}
-for(const q of SP){q.t+=.045;if(q.t>1){q.t=0;q.e=Math.random()*CE.length|0}const[a,b]=CE[q.e],r=4*a.p;g.globalAlpha=.6*Math.sin(q.t*3.1416);g.drawImage(cool,a.X+(b.X-a.X)*q.t-r,a.Y+(b.Y-a.Y)*q.t-r,r*2,r*2)}g.globalAlpha=1}
-function layout(d){F=[...new Set(d.nodes.map(n=>n.folder))].sort();const home=F.map((f,i)=>{const y=F.length>1?1-2*(i+.5)/F.length:0,r=Math.sqrt(1-y*y),a=i*2.39996;return[Math.cos(a)*r*.65,y*.55,Math.sin(a)*r*.85]});
-N=d.nodes.map(n=>{let x,y,z;do{x=Math.random()*2-1;y=Math.random()*2-1;z=Math.random()*2-1}while(x*x+y*y+z*z>1);const c=home[F.indexOf(n.folder)];return{...n,c,x:c[0]+x*.4,y:c[1]+y*.4,z:c[2]+z*.4,heat:0,w:false,adj:[]}});E=d.links.map(([a,b])=>({a,b,heat:0}));E.forEach(e=>{N[e.a].adj.push([e,e.b]);N[e.b].adj.push([e,e.a])});
-const it=N.length>1200?40:150;for(let k=0;k<it;k++){const t=1-k/it;E.forEach(e=>{const a=N[e.a],b=N[e.b];for(const q of['x','y','z']){const v=(b[q]-a[q])*.02*t;a[q]+=v;b[q]-=v}});
-const s=Math.min(N.length-1,60);N.forEach(a=>{for(let i=0;i<s;i++){const b=N[Math.random()*N.length|0];let dx=a.x-b.x,dy=a.y-b.y,dz=a.z-b.z,r=dx*dx+dy*dy+dz*dz+.02,f=.0012*t/r;a.x+=dx*f;a.y+=dy*f;a.z+=dz*f}
-a.x+=(a.c[0]-a.x)*.025*t;a.y+=(a.c[1]-a.y)*.025*t;a.z+=(a.c[2]-a.z)*.025*t;
-const side=a.x<0?-1:1;if(Math.abs(a.x)<.08)a.x+=side*.012;const r=Math.hypot(a.x/.9,a.y/.75,a.z/1.15);if(r>1){a.x/=r;a.y/=r;a.z/=r}})}setView(view)}
-function fire(i,who,w){const n=N[i];if(!n)return;const ag=agent(who),from=ag.last;ag.last=i;n.heat=1;n.w=w;n.ag=ag;RIP.push({i,t:0,c:ag.c});if(from!=null&&from!==i)P.push({a:from,b:i,t:0,s:1,ag});n.adj.slice(0,12).forEach(([e,j])=>{e.heat=1;e.c=ag.c;P.push({a:i,b:j,t:0,s:.5,ag})});const l=document.getElementById('log'),d=document.createElement('div');d.style.color=ag.c;d.textContent=(w?'✎ ':'› ')+who+' · '+n.name;l.prepend(d);while(l.children.length>6)l.lastChild.remove()}
-const ST=['SEARCH','READ','THINK','EDIT','RUN','ANSWER'];
-function act(who,name){const a=agent(who),k=ST.indexOf(name);if(k>=0){a.k=k;a.t=performance.now()}}
-function over(){const t=performance.now(),R=Math.min(W*.4,H*(WP?.38:.43)),pos=k=>[W/2+R*1.15*Math.cos(k*1.047-1.57),H/2+R*Math.sin(k*1.047-1.57)],on=new Set();g.textAlign='center';
-[...A.values()].forEach((a,j)=>{const cx=W/2+(j-(A.size-1)/2)*34,age=t-a.t,live=a.k>=0&&age<(a.k===5?2500:120000),r=(live?26+4*Math.sin(t/180+j*2):14),q=g.createRadialGradient(cx,H/2,0,cx,H/2,r);q.addColorStop(0,tint(a.c,live?.45:.18));q.addColorStop(1,tint(a.c,0));g.fillStyle=q;g.fillRect(cx-r,H/2-r,2*r,2*r);
-if(!live)return;on.add(a.k);const[x,y]=pos(a.k),u=Math.min(1,age/500);g.strokeStyle=tint(a.c,Math.max(.1,.45-age/4000));g.lineWidth=1.2;g.beginPath();g.moveTo(cx,H/2);g.lineTo(x,y);g.stroke();g.fillStyle=a.c;g.beginPath();g.arc(cx+(x-cx)*u,H/2+(y-H/2)*u,3,0,7);g.fill()});
-ST.forEach((n,k)=>{const[x,y]=pos(k);g.fillStyle=on.has(k)?'#fff':'#46607a';g.font=(on.has(k)?'bold ':'')+'13px monospace';g.fillText(n,x,y+(k===0?-8:18))});g.textAlign='left';g.font='10px sans-serif'}
-const sc=()=>Math.max(.55,Math.min(1,Math.min(W,H)/700));
-function proj(n){let X0=n.x,Y0=n.y,Z0=n.z;if(n.spin){const a=prev*n.spin,ca=Math.cos(a),sa=Math.sin(a);X0=n.x*ca-n.y*sa;Y0=n.x*sa+n.y*ca}if(morph<1&&n.from){const e=morph*morph*(3-2*morph);X0=n.from.x+(X0-n.from.x)*e;Y0=n.from.y+(Y0-n.from.y)*e;Z0=n.from.z+(Z0-n.from.z)*e}const c=Math.cos(ry),s=Math.sin(ry),x=X0*c-Z0*s,z0=X0*s+Z0*c,cx=Math.cos(rx),sx=Math.sin(rx),y=Y0*cx-z0*sx,z=Y0*sx+z0*cx,p=2.3/(2.3+z),nx=n.u*c-n.w*s,nz0=n.u*s+n.w*c,ny=n.v*cx-nz0*sx,nz=n.v*sx+nz0*cx,near=Math.max(0,Math.min(1,(1-z)/2)),lit=Math.max(0,-.5*nx-.65*ny-.57*nz),face=view==='hollow'||view==='brain'?(nz<.2?1:.25):1;n.lum=Math.min(1,(.55+.35*lit)*face*(.25+1.1*near));k=Math.min(W,H)*.38*zoom;n.X=W/2+x*k*p;n.Y=H/2+y*k*p;n.p=p}
-const glow=(c,core='rgba(255,255,255,1)')=>{const o=document.createElement('canvas');o.width=o.height=64;const x=o.getContext('2d'),r=x.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,core);r.addColorStop(.3,c+'0.95)');r.addColorStop(1,c+'0)');x.fillStyle=r;x.fillRect(0,0,64,64);return o};
-let cool;const restyle=()=>{cool=glow(`rgba(${rgb(T.base).map(c=>c*.8|0)},`);document.body.style.background=T.bg;A.forEach(paint)};restyle();
-const bl=document.createElement('canvas'),bg=bl.getContext('2d'),bl2=document.createElement('canvas'),bg2=bl2.getContext('2d');
-const STARS=Array.from({length:230},()=>({x:Math.random(),y:Math.random(),r:Math.random()**3*1.6+.35,p:Math.random()*6.28,d:Math.random()*.8+.2}));
-let HOVER=null,VAULT=null,spinT=0,lastT=0,down=null,LAB=[],RIP=[],morph=1,morphAt=0,rxT=-.25;
-function backdrop(now){for(const q of STARS){g.fillStyle=tint(T.base,(.18+.22*Math.sin(now/900+q.p))*q.d+.08,.55);g.fillRect(((q.x+now*.0000025*q.d)%1)*W,q.y*H,q.r,q.r)}}
-// faint instrument rings around the shape
-function dial(now){const R=Math.min(W,H)*.455*zoom;g.lineWidth=1;for(const[k,dash,speed,a]of[[1,[2,10],.00003,.28],[1.045,[90,40,6,40],-.00005,.2]]){g.strokeStyle=tint(T.base,a,.25);g.setLineDash(dash);g.lineDashOffset=now*speed*R;g.beginPath();g.arc(W/2,H/2,R*k,0,6.2832);g.stroke()}g.setLineDash([])}
-function finish(){// two sizes of bloom, then darkened edges
-if(g.bloom)g.bloom();else{bl.width=Math.ceil(W/4);bl.height=Math.ceil(H/4);bg.drawImage(cv,0,0,bl.width,bl.height);bl2.width=Math.ceil(W/16);bl2.height=Math.ceil(H/16);bg2.drawImage(bl,0,0,bl2.width,bl2.height);
-g.globalAlpha=.3;g.drawImage(bl,0,0,W,H);g.globalAlpha=.38;g.drawImage(bl2,0,0,W,H);g.globalAlpha=1;}
-g.globalCompositeOperation='source-over';const v=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.35,W/2,H/2,Math.hypot(W,H)*.58);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.6)');g.fillStyle=v;g.fillRect(0,0,W,H);g.globalCompositeOperation='lighter'}
-function ripples(){RIP=RIP.filter(r=>(r.t+=.035)<1);for(const r of RIP){const n=N[r.i];if(!n||r.t<0)continue;g.strokeStyle=tint(r.c,(1-r.t)*.8);g.lineWidth=2*(1-r.t)+.5;g.beginPath();g.arc(n.X,n.Y,6+r.t*46*n.p,0,6.2832);g.stroke()}}
-function frame(now=0){requestAnimationFrame(frame);if(now-prev<31)return;prev=now;g.begin?.();if(!HOVER)spinT+=Math.min(100,now-lastT);lastT=now;ry=base+(view==='brain'?Math.sin(spinT/4500)*.45:view==='core'?Math.sin(spinT/3000)*.4:view==='flat'?Math.sin(spinT/4000)*.08:spinT/9000);
-g.globalCompositeOperation='source-over';g.fillStyle=T.bg;g.fillRect(0,0,W,H);g.globalCompositeOperation='lighter';const hr=Math.min(W,H)*.46*zoom,halo=g.createRadialGradient(W/2,H/2,0,W/2,H/2,hr);halo.addColorStop(0,tint(T.base,.22));halo.addColorStop(.8,tint(T.base,.09));halo.addColorStop(1,tint(T.base,0));g.fillStyle=halo;if(['orb','core','galaxy'].includes(view))g.fillRect(0,0,W,H);if(morph<1)morph=Math.min(1,(now-morphAt)/1400);rx+=(rxT-rx)*.12;backdrop(now);dial(now);drawFiller();N.forEach(proj);
-const curve=e=>{const a=N[e.a],b=N[e.b];g.moveTo(a.X,a.Y);g.quadraticCurveTo((a.X+b.X)/2+(b.Y-a.Y)*.08,(a.Y+b.Y)/2-(b.X-a.X)*.08,b.X,b.Y)};
-for(let k=0;k<6;k++){g.strokeStyle=tint(T.base,.13);g.lineWidth=.6;g.beginPath();for(let i=k;i<E.length;i+=6)if(E[i].heat<=.02)curve(E[i]);g.stroke()}
-E.forEach(e=>{if(e.heat>.02){g.strokeStyle=tint(e.c||T.base,.1+e.heat*.9,e.c?.05:.3);g.lineWidth=.6+e.heat*1.8;g.beginPath();curve(e);g.stroke()}e.heat*=.955});
-N.forEach(n=>{let r=(5+Math.min(n.adj.length,12)*.6)*n.p*Math.sqrt(zoom)*Math.max(.45,Math.min(1,Math.sqrt(300/N.length)))*sc();const dep=Math.max(.15,Math.min(1,(n.p-.65)*1.5));if(n.p<.9)r*=1.5;g.globalAlpha=.12+.75*n.lum;g.drawImage(cool,n.X-r,n.Y-r,r*2,r*2);g.globalAlpha=Math.min(.85,.2+.75*n.lum);g.fillStyle=tint(T.base,1,.8);g.beginPath();g.arc(n.X,n.Y,1.9*n.p*Math.sqrt(zoom)*Math.max(.5,Math.min(1,Math.sqrt(600/N.length))),0,6.2832);g.fill();if(n.heat>.02){r*=1+n.heat*3;g.globalAlpha=n.heat;g.drawImage(n.ag.glow,n.X-r,n.Y-r,r*2,r*2);if(n.w){g.strokeStyle='#fff';g.beginPath();g.arc(n.X,n.Y,r*.6,0,7);g.stroke()}if(n.heat>.25)LAB.push(n)}n.heat*=.9775});g.globalAlpha=1;
-P=P.filter(p=>(p.t+=.05)<1);P.forEach(p=>{const a=N[p.a],b=N[p.b];if(!a||!b)return;const mx=(a.X+b.X)/2+(b.Y-a.Y)*.08,my=(a.Y+b.Y)/2-(b.X-a.X)*.08;for(let k=5;k>=0;k--){const u=p.t-k*.028;if(u<0)continue;const v=1-u,r=11*p.s*(1-k*.13);g.globalAlpha=1-k*.16;g.drawImage(p.ag.glow,v*v*a.X+2*v*u*mx+u*u*b.X-r,v*v*a.Y+2*v*u*my+u*u*b.Y-r,r*2,r*2)}});g.globalAlpha=1;ripples();finish();for(const n of N)if(n.born&&now-n.born<5000&&n.heat<=.25){g.fillStyle='#fff';g.beginPath();g.arc(n.X,n.Y,4,0,6.2832);g.fill();g.fillText('new · '+n.name,n.X+10,n.Y-8)}if(HOVER){const n=HOVER,t=n.name+(n.folder&&n.folder!=='(root)'?'  ·  '+n.folder:'');g.globalCompositeOperation='source-over';g.font='13px monospace';const w=g.measureText(t).width+16,x=Math.min(W-w-6,n.X+14),y=Math.max(30,n.Y-14);g.strokeStyle='#fff';g.lineWidth=1.5;g.beginPath();g.arc(n.X,n.Y,9,0,6.2832);g.stroke();g.fillStyle='rgba(4,12,32,.92)';g.fillRect(x,y-17,w,24);g.fillStyle='#fff';g.fillText(t,x+8,y);g.font='10px sans-serif';g.globalCompositeOperation='lighter'}const shown=[];for(const n of LAB.sort((a,b)=>b.heat-a.heat)){if(shown.some(m=>Math.abs(m.X-n.X)<130&&Math.abs(m.Y-n.Y)<14))continue;shown.push(n);g.fillStyle=`rgba(255,255,255,${Math.min(1,n.heat*1.4)})`;g.fillText(n.name,n.X+10,n.Y-8)}LAB=[];g.globalAlpha=1;g.textAlign='center';for(const q of TIPS){proj(q);g.fillStyle=tint(T.base,.9,.55);g.fillText(q.label,q.X,q.Y)}g.textAlign='left';over();g.end?.()}
-const panel=document.getElementById('panel');
-function setView(v){const old=C.map(q=>({x:q.x,y:q.y,z:q.z})),was=N.map(n=>({x:n.x,y:n.y,z:n.z}));view=v;base=v==='brain'?1.57:0;rxT={brain:-.12,core:-.3,galaxy:.85,helix:-.1,cube:-.42,torus:.75,tree:-.08,flat:0}[v]??-.25;
-if(N.length){shape();if(old.length){C.forEach((q,i)=>q.from=old[(i*7)%old.length]);N.forEach((n,i)=>n.from=was[i]);P=[];morph=0;morphAt=prev}else rx=rxT}try{localStorage.setItem('vaultBrainView',v)}catch{}}
-function save(){restyle();try{localStorage.setItem('vaultBrainTheme',JSON.stringify(T))}catch{}}
-function row(text,input){const l=document.createElement('label');l.style.cssText='display:flex;justify-content:space-between;gap:16px';l.append(text,input);panel.append(l)}
-function build(){panel.replaceChildren();const sel=document.createElement('select');for(const[v,[text]]of Object.entries(VIEWS))sel.add(new Option(text,v));sel.value=view;sel.onchange=()=>setView(sel.value);row('View',sel);[['base','Resting notes'],['bg','Background'],['Claude Code','Claude Code'],['LM Studio','LM Studio']].forEach(([k,text])=>{const i=document.createElement('input');i.type='color';i.value=T[k];i.oninput=()=>{T[k]=i.value;save()};row(text,i)});
-const f=document.createElement('input');f.type='checkbox';f.checked=fill;f.onchange=()=>fill=f.checked;row('Filler points',f);
-const r=document.createElement('button');r.textContent='Reset colors';r.onclick=()=>{T={...DEF};save();build()};panel.append(r)}
-document.getElementById('gear').onclick=()=>{panel.hidden=!panel.hidden;if(!panel.hidden)build()};
-// buttons fade after 3 seconds of stillness; any movement, tap or key brings them back
-let idle;function wake(){for(const id of['gear']){const b=document.getElementById(id);b.style.transition='opacity .6s';b.style.opacity=1}clearTimeout(idle);idle=setTimeout(()=>{if(panel.hidden)for(const id of['gear'])document.getElementById(id).style.opacity=0},3000)}
-for(const type of['pointermove','pointerdown','keydown','focusin'])addEventListener(type,wake);wake();
-addEventListener('keydown',e=>{if(e.key==='f')fill=!fill});
-function pick(x,y){let best=null,d=14;for(const n of N){const k=Math.hypot(n.X-x,n.Y-y);if(k<d){d=k;best=n}}return best}
-function openNote(n){if(VAULT)location.href='obsidian://open?vault='+encodeURIComponent(VAULT)+'&file='+encodeURIComponent(n.path)}
-addEventListener('pointerup',e=>{if(e.target===cv&&down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<5){const n=pick(e.clientX,e.clientY);if(n)openNote(n)}down=null},true);
-cv.onpointerleave=()=>HOVER=null;
-cv.onpointerdown=e=>{down=[e.clientX,e.clientY];drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};cv.onpointermove=e=>{if(!drag){HOVER=pick(e.clientX,e.clientY);cv.style.cursor=HOVER?'pointer':'';return}HOVER=null;base+=(e.clientX-drag[0])*.006;rx+=(e.clientY-drag[1])*.006;rxT=rx;drag=[e.clientX,e.clientY]};cv.onpointerup=cv.onpointercancel=()=>drag=null;cv.onwheel=e=>{zoom=Math.max(.4,Math.min(4,zoom*(e.deltaY<0?1.08:.92)))};
-function runDemo(){document.getElementById('mode').textContent='DEMO DATA · simulated AIs · drag to rotate';const get=document.createElement('a');get.href='https://github.com/BurnMeDown-AI/vault-brain';get.textContent='Get it for your own vault \u2192';get.style.cssText='color:#fff;pointer-events:auto';document.getElementById('mode').after(get);layout(demo());[['Claude Code',900],['LM Studio',1400]].forEach(([who,ms])=>{let cur=Math.random()*N.length|0;setInterval(()=>{const a=N[cur].adj;cur=a.length&&Math.random()<.8?a[Math.random()*a.length|0][1]:Math.random()*N.length|0;const w=Math.random()<.2;act(who,w?'EDIT':['SEARCH','READ','READ','THINK','RUN','ANSWER'][Math.random()*(who==='LM Studio'?4:6)|0]);fire(cur,who,w)},ms)})}
-async function reload(){const d=await(await fetch('/graph')).json();P=[];RIP=[];LAB=[];HOVER=null;A.forEach(a=>a.last=null);VAULT=d.vault;const had=new Set(N.map(n=>n.path));layout(d);N.forEach((n,i)=>{if(!had.has(n.path)){n.born=performance.now();[0,-.5,-1].forEach(t=>RIP.push({i,t,c:'#ffffff'}))}});document.getElementById('mode').textContent='LIVE · '+N.length+' notes'}
-(async()=>{try{const r=await fetch('/graph');if(!r.ok)throw 0;const d=await r.json();if(!d.nodes.length)throw 0;VAULT=d.vault;layout(d);document.getElementById('mode').textContent='LIVE · '+d.nodes.length+' notes';new EventSource('/events').onmessage=m=>{const e=JSON.parse(m.data);if(e.reload)reload();else if(e.activity)act(e.agent,e.activity);else fire(e.i,e.agent,e.write)}}catch(e){runDemo()}frame()})();
+'use strict';
+const WP = location.hash === '#wallpaper';
+if (WP) document.documentElement.classList.add('wp', 'lite');
+const $ = id => document.getElementById(id);
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const ease = m => m * m * (3 - 2 * m);
+const h1 = n => { const x = Math.sin(n * 12.9898 + .731) * 43758.5453; return x - Math.floor(x); }; // same as the shaders
+const lseed = k => { const x = k * .6180339887 + .1234; return x - Math.floor(x); };
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+
+// ---------- settings (key vaultBrain2, kept so saved settings carry over)
+const SHAPES = ['brain', 'sphere', 'galaxy', 'network', 'hollow', 'core', 'helix', 'cube', 'torus', 'tree', 'flat'];
+const QUAL = {low: {px: 2.2e6, fps: 30, bloom: 4, part: .55}, medium: {px: 4.2e6, fps: 30, bloom: 5, part: 1}, high: {px: 8.5e6, fps: 60, bloom: 6, part: 1.5}};
+const DEFAULTS = {shape: 'brain', glow: .75, particles: .7, depth: .45, intensity: .7, quality: 'medium', rotate: !reduceMotion, labels: true};
+const S = {...DEFAULTS};
+try { const s = JSON.parse(localStorage.getItem('vaultBrain2')) || {}; for (const k in DEFAULTS) if (typeof s[k] === typeof DEFAULTS[k]) S[k] = s[k]; } catch {}
+if (!SHAPES.includes(S.shape)) S.shape = 'brain';
+if (!QUAL[S.quality]) S.quality = 'medium';
+const saveSettings = () => { try { localStorage.setItem('vaultBrain2', JSON.stringify(S)); } catch {} };
+if (S.quality === 'low') document.documentElement.classList.add('lite');
+
+// ---------- colors
+const KIND = {write: '#ff8a1f', edit: '#ffc23d', search: '#ffe45c'};
+const AGENT_COLORS = {'Claude Code': '#3ab8ff', 'LM Studio': '#a66bff'};
+const SPARE = ['#2ee6a0', '#ff6fb5', '#7ce7ff', '#ff9f6b', '#c8ff6b'];
+const PAL = [[.23, .48, 1], [.16, .78, 1], [.42, .36, 1], [.62, .38, 1], [.13, .76, .82], [.3, .62, 1], [.5, .48, 1]];
+
+// ---------- activity: events in, plain state out. The renderer only reads this.
+const bus = {fns: [], on(f) { this.fns.push(f); }, emit(e) { for (const f of this.fns) f(e); }};
+function normalize(m) {
+  if (m.reload) return {type: 'reload'};
+  const agent = String(m.agent || 'AI').slice(0, 40);
+  if (m.activity) return {type: 'activity', agent, activity: String(m.activity).slice(0, 40)};
+  if (Number.isInteger(m.i)) return {type: 'touch', i: m.i, agent, kind: ['read', 'edit', 'write'].includes(m.kind) ? m.kind : m.write ? 'edit' : 'read'};
+  return null;
+}
+const agents = new Map(), history = [], lastTouch = new Map(); // lastTouch: note path -> {agent, kind, t}
+let lastEvent = 0, liveState = 'wait', mode = 'live';
+function agentInfo(name) {
+  let a = agents.get(name);
+  if (!a) { const color = AGENT_COLORS[name] || SPARE[[...agents.keys()].filter(n => !AGENT_COLORS[n]).length % SPARE.length]; a = {name, color, rgb: hex(color), state: '', stateT: 0, last: '', lastT: 0}; agents.set(name, a); renderLegend(); }
+  return a;
+}
+const DOING = {SEARCH: 'Searching', READ: 'Reading', THINK: 'Thinking', EDIT: 'Editing', RUN: 'Running a tool', ANSWER: 'Answered'};
+const KINDWORD = {read: 'Read', edit: 'Edited', write: 'Wrote', search: 'Searched'};
+bus.on(e => {
+  if (e.type === 'reload') return;
+  lastEvent = performance.now();
+  const a = agentInfo(e.agent);
+  if (e.type === 'activity') {
+    a.state = e.activity; a.stateT = lastEvent;
+    if (e.activity === 'SEARCH') addHistory({agent: e.agent, kind: 'search', name: 'the vault'});
+  } else if (G && G.nodes[e.i]) {
+    const n = G.nodes[e.i];
+    a.last = KINDWORD[e.kind] + ' · ' + n.name; a.lastT = lastEvent;
+    lastTouch.set(n.path, {agent: e.agent, kind: e.kind, t: lastEvent});
+    addHistory({agent: e.agent, kind: e.kind, name: n.name, path: n.path});
+    if (sel >= 0 && G.nodes[sel].path === n.path) showDetails();
+  }
+  renderAgents();
+});
+function addHistory(h) {
+  const top = history[0];
+  h.t = performance.now();
+  if (top && top.agent === h.agent && top.kind === h.kind && top.name === h.name && h.t - top.t < 4000) { top.n = (top.n || 1) + 1; top.t = h.t; }
+  else { history.unshift(h); history.length = Math.min(history.length, 40); }
+  renderHistory();
+}
+const ago = t => { const s = (performance.now() - t) / 1000; return s < 10 ? s.toFixed(1) + 's ago' : s < 90 ? Math.round(s) + 's ago' : s < 5400 ? Math.round(s / 60) + 'm ago' : Math.round(s / 3600) + 'h ago'; };
+function el(tag, props, ...kids) { const e = document.createElement(tag); Object.assign(e, props); e.append(...kids); return e; }
+function renderAgents() {
+  const box = $('agents');
+  if (!agents.size) return;
+  box.replaceChildren(...[...agents.values()].map(a => {
+    const idle = !a.stateT || a.state === 'ANSWER' && performance.now() - a.stateT > 5000 || performance.now() - a.stateT > 120000;
+    const what = idle ? 'Idle' : DOING[a.state] || a.state;
+    return el('div', {className: 'agent'}, el('i', {className: 'dot', style: 'color:' + a.color}), el('b', {textContent: a.name}),
+      el('time', {textContent: ago(Math.max(a.stateT, a.lastT))}), el('small', {textContent: what + (a.last ? ' · ' + a.last : '')}));
+  }));
+}
+function renderHistory() {
+  $('history').replaceChildren(...history.slice(0, 14).map(h => {
+    const color = h.kind === 'read' ? agentInfo(h.agent).color : KIND[h.kind];
+    const text = h.agent + ' · ' + KINDWORD[h.kind].toLowerCase() + ' ' + h.name + (h.n > 1 ? ' ×' + h.n : '');
+    const label = h.path ? el('button', {textContent: text, title: 'Select this note', onclick: () => { const i = G.byPath.get(h.path); if (i != null) select(i, false); }}) : el('span', {textContent: text});
+    return el('li', {}, el('i', {className: 'dot', style: 'color:' + color}), label, el('time', {textContent: ago(h.t)}));
+  }));
+}
+function renderLegend() {
+  const names = [...new Set(['Claude Code', 'LM Studio', ...agents.keys()])];
+  $('legend').replaceChildren(...names.map(n => el('em', {}, el('i', {className: 'dot', style: 'color:' + (AGENT_COLORS[n] || agentInfo(n).color)}), n + ' read')),
+    ...['write', 'edit', 'search'].map(k => el('em', {title: k === 'search' ? 'Searches do not name notes, so no note lights up' : ''}, el('i', {className: 'dot', style: 'color:' + KIND[k]}), k[0].toUpperCase() + k.slice(1))));
+}
+function renderStats() {
+  const s = [['Vault', G.vault || 'demo'], ['Notes', G.N.toLocaleString()], ['Links', G.links.length.toLocaleString()], ['Clusters', G.big]];
+  $('stats').replaceChildren(...s.map(([k, v]) => el('em', {}, k + ': ', el('b', {textContent: v}))));
+}
+setInterval(() => {
+  const live = $('live'), t = live.lastChild;
+  if (mode === 'demo') { live.className = 'pill glass demo'; t.textContent = 'Demo data · simulated AIs'; }
+  else if (liveState === 'off') { live.className = 'pill glass off'; t.textContent = 'Reconnecting…'; }
+  else { live.className = 'pill glass'; t.textContent = lastEvent ? 'Live · ' + ago(lastEvent) : 'Live · waiting for AI'; }
+  renderAgents(); renderHistory();
+  if (sel >= 0 && !$('details').hidden) $('dLast').textContent = lastText(G.nodes[sel].path);
+}, 1000);
+
+// ---------- graph and layout (once per graph or layout change, never per frame)
+function rng(seed) { let a = seed >>> 0 || 1; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function shuffle(a, rand) { for (let i = a.length - 1; i > 0; i--) { const j = rand() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
+// Clusters come only from real wikilinks (label propagation).
+function communities(adj, rand) {
+  const N = adj.length, lab = Int32Array.from({length: N}, (_, i) => i), order = [...Array(N).keys()];
+  for (let it = 0; it < 20; it++) {
+    shuffle(order, rand); let changed = 0;
+    for (const i of order) {
+      if (!adj[i].length) continue;
+      const c = new Map(); let best = lab[i], bc = 0;
+      for (const [j] of adj[i]) { const v = (c.get(lab[j]) || 0) + 1; c.set(lab[j], v); if (v > bc || v === bc && lab[j] < best) { bc = v; best = lab[j]; } }
+      if (best !== lab[i]) { lab[i] = best; changed++; }
+    }
+    if (!changed) break;
+  }
+  const size = new Map(); lab.forEach(l => size.set(l, (size.get(l) || 0) + 1));
+  const sorted = [...size].sort((a, b) => b[1] - a[1]), rank = new Map(sorted.map(([l], k) => [l, k]));
+  return {id: Int32Array.from(lab, l => rank.get(l)), count: rank.size, sizes: sorted.map(s => s[1])};
+}
+function forceLayout(N, links, comm, rand) {
+  const P = new Float32Array(N * 3), H = new Float32Array(comm.count * 3);
+  for (let c = 0; c < comm.count; c++) { const y = comm.count > 1 ? 1 - 2 * (c + .5) / comm.count : 0, r = Math.sqrt(1 - y * y), a = c * 2.39996; H[c * 3] = Math.cos(a) * r * .75; H[c * 3 + 1] = y * .75; H[c * 3 + 2] = Math.sin(a) * r * .75; }
+  for (let i = 0; i < N; i++) for (let q = 0; q < 3; q++) P[i * 3 + q] = H[comm.id[i] * 3 + q] + (rand() - .5) * .3;
+  const it = N > 3000 ? 50 : N > 1000 ? 90 : 180, samples = Math.min(N - 1, 40);
+  for (let k = 0; k < it; k++) {
+    const t = 1 - k / it;
+    for (const [a, b] of links) {
+      const dx = P[b * 3] - P[a * 3], dy = P[b * 3 + 1] - P[a * 3 + 1], dz = P[b * 3 + 2] - P[a * 3 + 2], d = Math.hypot(dx, dy, dz) || 1e-4, f = (d - .22) / d * .03 * t;
+      P[a * 3] += dx * f; P[a * 3 + 1] += dy * f; P[a * 3 + 2] += dz * f; P[b * 3] -= dx * f; P[b * 3 + 1] -= dy * f; P[b * 3 + 2] -= dz * f;
+    }
+    for (let i = 0; i < N; i++) {
+      for (let s = 0; s < samples; s++) {
+        const j = rand() * N | 0; if (j === i) continue;
+        const dx = P[i * 3] - P[j * 3], dy = P[i * 3 + 1] - P[j * 3 + 1], dz = P[i * 3 + 2] - P[j * 3 + 2], f = Math.min(.05, .005 * t / (dx * dx + dy * dy + dz * dz + .004));
+        P[i * 3] += dx * f; P[i * 3 + 1] += dy * f; P[i * 3 + 2] += dz * f;
+      }
+      const c = comm.id[i] * 3;
+      for (let q = 0; q < 3; q++) P[i * 3 + q] += (H[c + q] - P[i * 3 + q]) * .005 * t;
+    }
+  }
+  const m = [0, 0, 0]; for (let i = 0; i < N; i++) for (let q = 0; q < 3; q++) m[q] += P[i * 3 + q] / N;
+  const r = []; for (let i = 0; i < N; i++) { for (let q = 0; q < 3; q++) P[i * 3 + q] -= m[q]; r.push(Math.hypot(P[i * 3], P[i * 3 + 1], P[i * 3 + 2])); }
+  const scale = 1 / (r.sort((a, b) => a - b)[Math.floor(N * .95)] || 1);
+  for (let i = 0; i < N * 3; i++) P[i] *= scale;
+  return P;
+}
+// The brain, from v1: a side profile (u front to back, v down) with a half-width at each point of it.
+const plist = t => t.split(' ').map(q => q.split(',').map(Number));
+const smoothLine = l => { const o = [l[0]]; for (let i = 0; i < l.length - 1; i++) { const a = l[i - 1] || l[i], b = l[i], c = l[i + 1], d = l[i + 2] || c; for (let j = 1; j <= 5; j++) { const t = j / 5; o.push([0, 1].map(k => .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t))); } } return o; };
+const CORTEX = smoothLine(plist('-1.1,0 -1.07,-.26 -.9,-.53 -.6,-.71 -.2,-.8 .25,-.78 .66,-.64 .96,-.4 1.11,-.1 1.08,.12 .9,.27 .62,.27 .42,.28 .27,.42 .02,.51 -.3,.5 -.52,.39 -.62,.23 -.6,.13 -.8,.19 -1.02,.14 -1.1,0')),
+  FISSURE = smoothLine(plist('-.6,.14 -.38,.13 -.12,.05 .16,-.01 .36,-.12 .46,-.24')), CENTRAL = smoothLine(plist('.04,-.8 -.06,-.62 .05,-.45 -.1,-.28 -.08,-.1 -.16,.01')),
+  STEM = plist('.15,.45 .22,.66 .31,.94 .46,.93 .43,.66 .44,.4');
+function lineDist(u, v, line) { let best = 9; for (let i = 1; i < line.length; i++) { const [a, b] = line[i - 1], [c, d] = line[i], x = c - a, y = d - b, t = clamp(((u - a) * x + (v - b) * y) / (x * x + y * y || 1), 0, 1); best = Math.min(best, Math.hypot(u - a - x * t, v - b - y * t)); } return best; }
+function inCortex(u, v) { let c = false; for (let i = 0, j = CORTEX.length - 1; i < CORTEX.length; j = i++) { const [a, b] = CORTEX[i], [x, y] = CORTEX[j]; if ((b > v) !== (y > v) && u < (x - a) * (v - b) / (y - b) + a) c = !c; } return c; }
+const thick = (u, v) => .05 + .66 * Math.sqrt(Math.min(1, (inCortex(u, v) ? lineDist(u, v, CORTEX) : 0) / .45));
+// profile point and half-width -> this page's space (+y up, +z front); the .055 gap splits the hemispheres
+const toBrain = (u, v, t, side) => [side * (t * .93 + .055), -(v + .14) * .95, -u * .95];
+let BR = null; // surface radius per direction, worked out once (about 50 ms) the first time it is needed
+function brainR(x, y, z) { // unit direction -> distance to the brain's surface
+  if (!BR) {
+    const T = 48, Pn = 96, tab = new Float32Array((T + 1) * Pn);
+    for (let i = 0; i <= T; i++) for (let j = 0; j < Pn; j++) {
+      const th = i / T * Math.PI, ph = j / Pn * 6.2832, dx = Math.sin(th) * Math.cos(ph), dy = Math.cos(th), dz = Math.sin(th) * Math.sin(ph);
+      const inside = r => { const u = -dz * r / .95, v = -dy * r / .95 - .14; return inCortex(u, v) && Math.abs(dx * r) <= thick(u, v); };
+      let r = 1.3; while (r > .1 && !inside(r)) r -= .03;
+      let lo = r, hi = r + .03; for (let k = 0; k < 6; k++) { const m = (lo + hi) / 2; if (inside(m)) lo = m; else hi = m; }
+      tab[i * Pn + j] = Math.max(lo, .1);
+    }
+    BR = {T, Pn, tab};
+  }
+  const {T, Pn, tab} = BR, ti = Math.acos(clamp(y, -1, 1)) / Math.PI * T, pj = (Math.atan2(z, x) / 6.2832 + 1) % 1 * Pn;
+  const i0 = Math.min(T - 1, Math.floor(ti)), j0 = Math.floor(pj) % Pn, j1 = (j0 + 1) % Pn, a = ti - i0, b = pj - Math.floor(pj);
+  const at = (i, j) => tab[i * Pn + j];
+  return (at(i0, j0) * (1 - b) + at(i0, j1) * b) * (1 - a) + (at(i0 + 1, j0) * (1 - b) + at(i0 + 1, j1) * b) * a;
+}
+// v1's brain drawing as line segments [x1, y1, z1, x2, y2, z2, bold]: winding folds, the two main
+// fissures, the midline outline, the cerebellum and the stem. Decoration only.
+function brainLines() {
+  const S = [], onCortex = side => (u, v) => toBrain(u, v, thick(u, v), side);
+  const stroke = (line, put, bold) => { for (let i = 1; i < line.length; i++) { const [a, b] = line[i - 1], [c, d] = line[i], k = Math.ceil(Math.hypot(c - a, d - b) / .035) || 1; let last = put(a, b); for (let j = 1; j <= k; j++) { const q = put(a + (c - a) * j / k, b + (d - b) * j / k); S.push([...last, ...q, bold]); last = q; } } };
+  const f = (u, v) => Math.sin(15 * u + 2.4 * Math.sin(10 * v + 1)) + Math.sin(16 * v + 2.6 * Math.sin(9.5 * u)), h = .025;
+  for (const side of [-1, 1]) {
+    const put = onCortex(side);
+    // folds: contour lines of a wavy function give long winding grooves
+    for (let u = -1.14; u < 1.14; u += h) for (let v = -.84; v < .54; v += h) {
+      const c = [[u, v], [u + h, v], [u + h, v + h], [u, v + h]], val = c.map(q => f(...q)), cut = [];
+      for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; if ((val[i] > 0) !== (val[j] > 0)) { const [a, b] = i < j ? [i, j] : [j, i], t = val[a] / (val[a] - val[b]); cut.push([c[a][0] + (c[b][0] - c[a][0]) * t, c[a][1] + (c[b][1] - c[a][1]) * t]); } }
+      for (let i = 0; i + 1 < cut.length; i += 2) if ([cut[i], cut[i + 1]].every(q => inCortex(...q) && lineDist(...q, CORTEX) > .035 && lineDist(...q, FISSURE) > .055 && lineDist(...q, CENTRAL) > .045)) S.push([...put(...cut[i]), ...put(...cut[i + 1]), 0]);
+    }
+    stroke(CORTEX, (u, v) => toBrain(u, v, 0, side), 0); // normal weight: seen from the front it stacks into one line
+    stroke(FISSURE, put, 1); stroke(CENTRAL, put, 1);
+    for (let k = -4; k <= 4; k++) { // cerebellum: fine curved stripes
+      const line = [], y = k / 4.6, w = Math.sqrt(1 - y * y);
+      for (let i = 0; i <= 12; i++) { const a = i / 12 * 2 - 1; line.push([.68 + a * w * .37, .47 + y * .2 + .05 * (1 - a * a)]); }
+      stroke(line, (u, v) => { const a = (u - .68) / .37, b = (v - .47) / .22; return toBrain(u, v, .04 + .44 * Math.sqrt(Math.max(0, 1 - a * a - b * b * .8)), side); }, 0);
+    }
+    stroke(STEM, (u, v) => toBrain(u, v, .09, side), 0);
+  }
+  return S;
+}
+function buildGraph(d) {
+  const nodes = d.nodes, N = nodes.length, rand = rng(7);
+  const links = d.links.filter(([a, b]) => a >= 0 && b >= 0 && a < N && b < N && a !== b);
+  const adj = Array.from({length: N}, () => []);
+  links.forEach(([a, b], k) => { adj[a].push([b, k]); adj[b].push([a, k]); });
+  const comm = communities(adj, rand), base = forceLayout(N, links, comm, rand);
+  const cx = new Float32Array(comm.count); // which hemisphere each cluster goes to
+  for (let i = 0; i < N; i++) cx[comm.id[i]] += base[i * 3];
+  const sizeK = clamp(Math.sqrt(400 / Math.max(N, 1)), .45, 1.1);
+  const size = Float32Array.from(adj, a => (.006 + .0032 * Math.sqrt(Math.min(a.length, 36))) * sizeK);
+  const rest = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) { const p = adj[i].length ? PAL[comm.id[i] % PAL.length] : [.3, .42, .75], k = adj[i].length ? .5 + .5 * Math.min(1, adj[i].length / 10) : .45; for (let q = 0; q < 3; q++) rest[i * 3 + q] = p[q] * k; }
+  return {nodes, N, links, adj, comm, base, cx, size, rest, shapes: {}, struct: {}, vault: d.vault, byPath: new Map(nodes.map((n, i) => [n.path, i])), big: comm.sizes.filter(s => s > 2).length};
+}
+function shapePos(shape) {
+  if (G.shapes[shape]) return G.shapes[shape];
+  const {N, base, comm, cx, size} = G, out = new Float32Array(rows * 4096);
+  if (STRUCT.includes(shape)) { placeOnStructure(shape, out); return G.shapes[shape] = out; }
+  for (let i = 0; i < N; i++) {
+    let x = base[i * 3], y = base[i * 3 + 1], z = base[i * 3 + 2];
+    const r = Math.hypot(x, y, z) || 1e-4, dx = x / r, dy = y / r, dz = z / r, rank = Math.min(1, r);
+    if (shape === 'brain') {
+      const R = brainR(dx, dy, dz) * (.28 + .7 * Math.pow(rank, .6)), side = cx[comm.id[i]] < 0 ? -1 : 1;
+      x = side * (Math.abs(dx * R) * .93 + .055); y = dy * R; z = dz * R;
+    } else if (shape === 'sphere') { const R = .5 + .48 * Math.sqrt(rank); x = dx * R; y = dy * R; z = dz * R; }
+    else if (shape === 'galaxy') { const rr = Math.hypot(x, z), a = Math.atan2(z, x) + rr * 2.4; x = Math.cos(a) * rr * 1.25; z = Math.sin(a) * rr * 1.25; y *= .16 * (1.3 - Math.min(rr, 1)); }
+    else { x *= 1.05; y *= 1.05; z *= 1.05; }
+    out.set([x, y, z, size[i]], i * 4);
+  }
+  relax(out, shape);
+  return G.shapes[shape] = out;
+}
+// Spread notes through the shape: neighbours push apart, linked notes stay close, nothing leaves the shape.
+function relax(P, shape) {
+  const {N, links, comm, cx} = G, flat = shape === 'galaxy';
+  const sp = flat ? Math.sqrt(5.3 / Math.max(N, 1)) : Math.cbrt((shape === 'network' ? 6 : 3) / Math.max(N, 1)), cell = sp * 1.6, home = P.slice(0, N * 4);
+  const key = (x, y, z) => ((x + 512) * 1024 + y + 512) * 1024 + z + 512;
+  const its = N > 2000 ? 20 : 50;
+  for (let it = 0; it < its; it++) {
+    const grid = new Map(), at = i => [Math.floor(P[i * 4] / cell), Math.floor(P[i * 4 + 1] / cell), Math.floor(P[i * 4 + 2] / cell)];
+    for (let i = 0; i < N; i++) { const k = key(...at(i)); let c = grid.get(k); if (!c) grid.set(k, c = []); c.push(i); }
+    for (let i = 0; i < N; i++) {
+      const [a, b, c] = at(i);
+      for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) for (const j of grid.get(key(a + x, b + y, c + z)) || []) {
+        if (j <= i) continue;
+        const dx = P[i * 4] - P[j * 4], dy = P[i * 4 + 1] - P[j * 4 + 1], dz = P[i * 4 + 2] - P[j * 4 + 2], d = Math.hypot(dx, dy, dz) || 1e-4;
+        if (d >= cell) continue;
+        const f = (cell - d) / d * .2;
+        P[i * 4] += dx * f; P[i * 4 + 1] += dy * f * (flat ? .2 : 1); P[i * 4 + 2] += dz * f; P[j * 4] -= dx * f; P[j * 4 + 1] -= dy * f * (flat ? .2 : 1); P[j * 4 + 2] -= dz * f;
+      }
+    }
+    for (const [a, b] of links) {
+      const dx = P[b * 4] - P[a * 4], dy = P[b * 4 + 1] - P[a * 4 + 1], dz = P[b * 4 + 2] - P[a * 4 + 2], d = Math.hypot(dx, dy, dz) || 1e-4;
+      if (d < sp * 1.8) continue;
+      const f = (d - sp * 1.8) / d * .05;
+      P[a * 4] += dx * f; P[a * 4 + 1] += dy * f; P[a * 4 + 2] += dz * f; P[b * 4] -= dx * f; P[b * 4 + 1] -= dy * f; P[b * 4 + 2] -= dz * f;
+    }
+    for (let i = 0; i < N; i++) {
+      const o = i * 4;
+      for (let q = 0; q < 3; q++) P[o + q] += (home[o + q] - P[o + q]) * .02;
+      let x = P[o], y = P[o + 1], z = P[o + 2], r = Math.hypot(x, y, z) || 1e-4;
+      const R = shape === 'brain' ? brainR(x / r, y / r, z / r) * .97 : shape === 'sphere' ? 1 : shape === 'galaxy' ? 1.35 : 1.6;
+      if (flat) { const rr = Math.hypot(x, z), lim = Math.max(.01, .08 * (1.4 - Math.min(rr, 1.35))); if (rr > R) { x *= R / rr; z *= R / rr; } y = clamp(y, -lim, lim); }
+      else if (r > R) { x *= R / r; y *= R / r; z *= R / r; }
+      if (shape === 'brain') { const side = cx[comm.id[i]] < 0 ? -1 : 1; if (x * side < .055) x = side * .055; }
+      P[o] = x; P[o + 1] = y; P[o + 2] = z;
+    }
+  }
+}
+// Formed shapes (the v1 views): notes take the nearest free spot on the shape's form.
+const STRUCT = ['hollow', 'core', 'helix', 'cube', 'torus', 'tree', 'flat'];
+// where a note's layout position lands in each formed shape: x, y, z scale and y shift
+const FIT = {hollow: [1, 1, 1, 0], core: [1.1, .25, 1.1, 0], helix: [.5, .9, .5, 0], cube: [.7, .7, .7, 0], torus: [1.1, .3, 1.1, 0], tree: [.9, .6, .9, .15], flat: [1.2, .05, .9, 0]};
+function structure(shape) { // points along the form: [x, y, z, tag]; tag is the tree limb
+  if (G.struct[shape]) return G.struct[shape];
+  const rand = rng(13), P = [], N = G.N, k = Math.max(1, Math.sqrt(N * 1.5 / 2500));
+  const pt = (x, y, z, tag = -1) => { P.push([x, y, z, tag]); }, jit = a => (rand() - .5) * a, n = c => Math.max(2, Math.round(c * k));
+  const line = (a, b, c, tag) => { for (let i = 0; i <= c; i++) pt(a[0] + (b[0] - a[0]) * i / c, a[1] + (b[1] - a[1]) * i / c, a[2] + (b[2] - a[2]) * i / c, tag); };
+  if (shape === 'hollow') {
+    const M = Math.max(2500, Math.round(N * 1.5));
+    for (let i = 0; i < M; i++) { const y = 1 - 2 * (i + .5) / M, r = Math.sqrt(1 - y * y), a = i * 2.39996; pt(Math.cos(a) * r, y, Math.sin(a) * r); }
+  } else if (shape === 'core') { // nested rings, lying flat, around a small sphere
+    [[1.08, 0, 150, 0], [.98, .08, 120, 1], [.84, -.06, 100, 0], [.7, .12, 80, 1], [.52, -.1, 60, 0]].forEach(([r, y, c, gaps]) => {
+      const m = n(c);
+      for (let i = 0; i < m; i++) {
+        if (gaps && (i / m * 4) % 1 > .7) continue;
+        const a = i / m * 6.2832; pt(Math.cos(a) * r, y, Math.sin(a) * r);
+        if (i % 5 === 0) { const l = r - (i % 20 === 0 ? .09 : .045); pt(Math.cos(a) * l, y, Math.sin(a) * l); }
+      }
+    });
+    for (const [r, axis] of [[.62, 0], [.9, 1]]) { const m = n(130); for (let i = 0; i < m; i++) { if ((i / m * 5) % 1 > .73) continue; const a = i / m * 6.2832, u = Math.cos(a) * r, v = Math.sin(a) * r; if (axis) pt(u, v * .94, v * .35); else pt(v * .35, v * .94, u); } }
+    const m = n(260); for (let i = 0; i < m; i++) { const y = 1 - 2 * (i + .5) / m, q = Math.sqrt(1 - y * y), a = i * 2.39996; pt(Math.cos(a) * q * .3, y * .3, Math.sin(a) * q * .3); }
+  } else if (shape === 'helix') {
+    const m = n(230);
+    for (const o of [0, 3.1416]) for (let i = 0; i < m; i++) { const t = i / (m - 1), a = t * 18.85 + o, x = Math.cos(a) * .45, y = t * 1.76 - .88, z = Math.sin(a) * .45; pt(x, y, z); for (let j = 0; j < 2; j++) pt(x + jit(.12), y + jit(.05), z + jit(.12)); }
+    const rungs = Math.round(m / 6);
+    for (let r = 0; r < rungs; r++) { const t = (r + .5) / rungs, a = t * 18.85, y = t * 1.76 - .88; line([Math.cos(a) * .45, y, Math.sin(a) * .45], [-Math.cos(a) * .45, y, -Math.sin(a) * .45], 8); }
+  } else if (shape === 'cube') {
+    const V = h => [0, 1, 2, 3, 4, 5, 6, 7].map(i => [i & 1 ? h : -h, i & 2 ? h : -h, i & 4 ? h : -h]);
+    const edges = (h, c) => { const v = V(h); for (let i = 0; i < 8; i++) for (const bit of [1, 2, 4]) if (!(i & bit)) line(v[i], v[i | bit], n(c)); };
+    edges(.68, 44); edges(.4, 26); edges(.17, 12); V(.68).forEach((a, i) => line(a, V(.4)[i], n(14)));
+    for (let t = -.34; t < .5; t += .34) for (const side of [-.68, .68]) for (let axis = 0; axis < 3; axis++) { const a = [t, t, t], b = [t, t, t], o = (axis + 1) % 3, f = (axis + 2) % 3; a[f] = b[f] = side; a[o] = b[o] = t; a[axis] = -.68; b[axis] = .68; line(a, b, n(22)); }
+  } else if (shape === 'torus') {
+    const A = n(110), B = 24;
+    for (let i = 0; i < A; i++) for (let j = 0; j < B; j++) { const a = i / A * 6.2832, b = j / B * 6.2832 + i * .06, r = .82 + .28 * Math.cos(b); pt(Math.cos(a) * r, .28 * Math.sin(b), Math.sin(a) * r); }
+  } else if (shape === 'tree') { // one limb per top-level folder (more than 12 folders share limbs)
+    const names = [...new Set(G.nodes.map(x => x.folder))].sort(), count = Math.min(12, Math.max(5, names.length)), tips = [];
+    const branch = (a, b, c, tag, twigs) => { const bend = [jit(.12), jit(.08), jit(.12)]; for (let i = 0; i <= c; i++) { const t = i / c, s = Math.sin(t * 3.1416), q = [0, 1, 2].map(j => a[j] + (b[j] - a[j]) * t + bend[j] * s); pt(q[0], q[1], q[2], tag); for (let m = 0; m < twigs; m++) pt(q[0] + jit(.1), q[1] + jit(.1), q[2] + jit(.1), tag); } };
+    branch([0, -1, 0], [0, -.35, 0], n(30), -1, 1);
+    for (const d of [-.045, .045]) { branch([d * 2.4, -1, 0], [d * .3, -.35, 0], n(30), -1, 0); branch([0, -1, d * 2.4], [0, -.35, d * .3], n(30), -1, 0); }
+    for (let f = 0; f < count; f++) {
+      const a = f * 2.39996, t = count > 1 ? f / (count - 1) : 0, r = .35 + .55 * Math.sin(.4 + t * 2.3), end = [Math.cos(a) * r, -.2 + Math.sin(t * 3.1416 * .8 + .35) + jit(.15), Math.sin(a) * r];
+      branch([0, -.35 - t * .1, 0], end, n(26), f, 2);
+      for (let c = 0; c < 14; c++) { const s = .35 + rand() * .65, from = [end[0] * s, -.4 + (end[1] + .4) * s, end[2] * s]; branch(from, [from[0] + jit(.55), from[1] + rand() * .32, from[2] + jit(.55)], n(12), f, 2); }
+      const label = names.filter((_, i) => i % count === f).join(', ');
+      if (label) tips.push({p: [end[0], end[1] + .1, end[2]], label: label.slice(0, 28)});
+    }
+    G.tree = {names, count, tips};
+  } else if (shape === 'flat') { // circuit-board web, lying flat
+    const step = .058 / k, I = Math.round(21 * k), J = Math.round(15 * k), cells = [];
+    for (let i = -I; i <= I; i++) for (let j = -J; j <= J; j++) if (rand() < .8) { cells.push([i, j]); pt(i * step, jit(.02), j * step); }
+    for (let t = 0; t < n(46); t++) {
+      let [i, j] = cells[rand() * cells.length | 0], dir = rand() * 4 | 0;
+      for (let s = 0; s < 14; s++) {
+        if (s % 5 === 4) dir = (dir + (rand() < .5 ? 1 : 3)) % 4;
+        const ni = i + [1, 0, -1, 0][dir], nj = j + [0, 1, 0, -1][dir];
+        if (Math.abs(ni) > I || Math.abs(nj) > J) break;
+        line([i * step, 0, j * step], [ni * step, 0, nj * step], 3); i = ni; j = nj;
+      }
+    }
+  }
+  while (P.length < N * 1.25) { const q = P[rand() * P.length | 0]; P.push([q[0] * .96 + jit(.03), q[1] * .96 + jit(.03), q[2] * .96 + jit(.03), q[3]]); }
+  return G.struct[shape] = P;
+}
+function placeOnStructure(shape, out) {
+  const P = structure(shape), used = new Uint8Array(P.length), [fx, fy, fz, sy] = FIT[shape], {N, base, adj, size} = G;
+  // offer an even spread of spots over the whole form, so notes cover it instead of bunching on one part
+  const rand = rng(19), keep = Math.min(1, N * 1.6 / P.length); for (let j = 0; j < P.length; j++) if (rand() > keep) used[j] = 2;
+  const limb = shape === 'tree' ? G.nodes.map(x => G.tree.names.indexOf(x.folder) % G.tree.count) : null;
+  for (const i of [...Array(N).keys()].sort((a, b) => adj[b].length - adj[a].length)) { // hubs choose first
+    const hx = base[i * 3] * fx, hy = base[i * 3 + 1] * fy + sy, hz = base[i * 3 + 2] * fz;
+    let best = -1, bd = 1e9;
+    for (let pass = 0; pass < 3 && best < 0; pass++) for (let j = 0; j < P.length; j++) {
+      if (used[j] === 1 || pass < 2 && used[j] === 2 || pass === 0 && limb && P[j][3] !== limb[i]) continue;
+      const q = P[j], d = (q[0] - hx) ** 2 + (q[1] - hy) ** 2 + (q[2] - hz) ** 2;
+      if (d < bd) { bd = d; best = j; }
+    }
+    used[best] = 1; out.set([P[best][0], P[best][1], P[best][2], size[i]], i * 4);
+  }
+}
+function structShell(shape, count) {
+  const P = structure(shape), rand = rng(17), out = new Float32Array(count * 4);
+  for (let i = 0; i < count; i++) {
+    const q = P[count <= P.length ? Math.floor(i * P.length / count) : i % P.length], j = i < P.length ? 0 : .02;
+    out.set([q[0] + (rand() - .5) * j, q[1] + (rand() - .5) * j, q[2] + (rand() - .5) * j, .3 + .7 * rand() ** 2], i * 4);
+  }
+  return out;
+}
+// Decorative particles (the shape's shell and floating dust). They never light up.
+function shellPoints(shape, count) {
+  if (STRUCT.includes(shape)) return structShell(shape, count);
+  const rand = rng(11), out = new Float32Array(count * 4);
+  // brain: most points trace v1's folds (bold lines get twice the points), the rest dust the surface
+  const L = shape === 'brain' ? brainLines() : null, cum = [];
+  if (L) { let t = 0; for (const q of L) cum.push(t += Math.hypot(q[3] - q[0], q[4] - q[1], q[5] - q[2]) * (q[6] ? 2 : 1)); }
+  for (let i = 0; i < count; i++) {
+    let x, y, z;
+    if (L && i % 5) {
+      const t = rand() * cum[cum.length - 1]; let lo = 0, hi = cum.length - 1;
+      while (lo < hi) { const m = lo + hi >> 1; if (cum[m] < t) lo = m + 1; else hi = m; }
+      const q = L[lo], s = rand();
+      out.set([q[0] + (q[3] - q[0]) * s, q[1] + (q[4] - q[1]) * s, q[2] + (q[5] - q[2]) * s, q[6] ? .75 + .25 * rand() : .3 + .6 * rand()], i * 4);
+      continue;
+    }
+    if (shape === 'galaxy') {
+      const arm = i % 3, R = .06 + Math.pow(rand(), .75) * 1.3, a = arm * 2.094 + R / 1.25 * 2.4 + (rand() - .5) * (i % 4 ? .45 : 3);
+      x = Math.cos(a) * R; z = Math.sin(a) * R; y = (rand() - .5) * .09 * (1.4 - R);
+    } else {
+      const u = rand() * 2 - 1, a = rand() * 6.2832, q = Math.sqrt(1 - u * u); x = q * Math.cos(a); y = u; z = q * Math.sin(a);
+      const shell = rand() < .84, R = shape === 'brain' ? brainR(x, y, z) : shape === 'sphere' ? 1 : 1.5;
+      const k = shape === 'network' ? Math.cbrt(rand()) * R : shell ? R * (.93 + rand() * .07) : R * Math.cbrt(rand()) * .9;
+      x *= k; y *= k; z *= k;
+      if (shape === 'brain') x = Math.sign(x) * (Math.abs(x) * .93 + .055);
+    }
+    out.set([x, y, z, .15 + .85 * rand() ** 2], i * 4);
+  }
+  return out;
+}
+function dustPoints(count) {
+  const rand = rng(5), out = new Float32Array(count * 4);
+  for (let i = 0; i < count; i++) { const u = rand() * 2 - 1, a = rand() * 6.2832, q = Math.sqrt(1 - u * u), r = 1.3 + Math.cbrt(rand()) * 3.2; out.set([q * Math.cos(a) * r, u * r * .7, q * Math.sin(a) * r, rand()], i * 4); }
+  return out;
+}
+// Synaptic cascade: which real links an impulse travels, hop by hop. Pure, so it can be checked.
+function planCascade(adj, start, hops, caps, rand) {
+  const seen = new Set([start]), plan = []; let frontier = [{node: start, parent: -1}];
+  for (let d = 1; d <= hops && frontier.length; d++) {
+    const next = [];
+    for (const f of frontier) {
+      const opts = shuffle(adj[f.node].filter(([j]) => !seen.has(j)), rand);
+      for (const [j, k] of opts.slice(0, caps[d - 1])) {
+        if (plan.length >= 160) break;
+        seen.add(j); plan.push({from: f.node, to: j, link: k, depth: d, parent: f.parent});
+        next.push({node: j, parent: plan.length - 1});
+      }
+    }
+    frontier = next;
+  }
+  return plan;
+}
+(function selfCheck() { // 0-1, 0-2, 1-3 linked; 4 alone
+  const adj = [[[1, 0], [2, 1]], [[0, 0], [3, 2]], [[0, 1]], [[1, 2]], []], p = planCascade(adj, 0, 3, [9, 9, 9], Math.random);
+  const ok = p.length === 3 && p.every(h => adj[h.from].some(([j, k]) => j === h.to && k === h.link)) && new Set(p.map(h => h.to)).size === 3 && p.find(h => h.to === 3).depth === 2 && !p.some(h => h.to === 4 || h.to === 0);
+  console.assert(ok, 'planCascade self-check failed', p);
+})();
+
+// ---------- WebGL 2
+const cv = $('gl'), ui = $('ui'), ctx = ui.getContext('2d');
+const gl = cv.getContext('webgl2', {alpha: false, antialias: false, depth: false, powerPreference: WP ? 'low-power' : 'default'});
+if (!gl) { document.body.insertAdjacentHTML('beforeend', '<p style="position:fixed;inset:45% 0 auto;text-align:center;color:#cfe0ff">Vault Brain needs WebGL 2. Try a current version of Chrome, Safari, Firefox or Edge.</p>'); throw new Error('WebGL 2 is not available'); }
+cv.addEventListener('webglcontextlost', e => e.preventDefault());
+cv.addEventListener('webglcontextrestored', () => location.reload());
+const maxPt = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1];
+const COMMON = `#version 300 es
+precision highp float;precision highp int;
+uniform sampler2D uPosA,uPosB,uState,uAux;uniform mat4 uVP;
+uniform float uMorph,uTime,uDrift,uPx,uFocal,uDof,uDpr,uMaxPt,uGlow,uDe;uniform vec2 uRes;
+ivec2 tc(int i){return ivec2(i&1023,i>>10);}
+float h1(float n){return fract(sin(n*12.9898+.731)*43758.5453);}
+vec4 nodeP(int i){vec4 p=mix(texelFetch(uPosA,tc(i),0),texelFetch(uPosB,tc(i),0),uMorph);float s=h1(float(i));
+ p.xyz+=uDrift*.011*vec3(sin(uTime*.37+s*40.),sin(uTime*.29+s*90.),sin(uTime*.31+s*17.));return p;}
+vec3 ctrlP(vec3 a,vec3 b,float s){vec3 m=(a+b)*.5,d=b-a,n=cross(d,vec3(sin(s*31.),cos(s*17.),.43));float l=length(n);n=l>1e-6?n/l:vec3(0,1,0);return m*.86+n*length(d)*(.1+.14*fract(s*7.31));}
+vec3 bez(vec3 a,vec3 c,vec3 b,float t){return mix(mix(a,c,t),mix(c,b,t),t);}
+float coc(float z){return uDof*abs(z-uFocal)/z*uPx;}
+`;
+const POINT_FS = `#version 300 es
+precision highp float;in vec3 vCol;in float vS;out vec4 o;
+void main(){vec2 q=gl_PointCoord*2.-1.;float d=dot(q,q);if(d>1.)discard;o=vec4(vCol*mix(smoothstep(1.,.55,d)*.9,exp(-d*5.),vS),1.);}`;
+const FULL_VS = `#version 300 es
+out vec2 vUv;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);vUv=p*.5+.5;gl_Position=vec4(p,0,1);}`;
+const SRC = {
+  node: [COMMON + `layout(location=0) in vec2 aC;layout(location=1) in float aI;
+out vec2 vUv;out vec3 vRest,vAct;out float vEmb,vA,vK,vSeed;
+void main(){int i=int(aI+.5);vSeed=h1(float(i));vec4 p=nodeP(i),st=texelFetch(uState,tc(i),0),ax=texelFetch(uAux,tc(i),0);
+ vec4 c=uVP*vec4(p.xyz,1.);float z=max(c.w,.05),r=max(p.w*uPx/z,.6),heat=max(st.r,max(st.g,st.b)),blur=coc(z);
+ float R=max(r*(3.4+3.*min(heat,2.)),r+blur)+2.;
+ c.xy+=aC*R*2./uRes*c.w;vUv=aC*R/r;vK=clamp(r/(r+blur),.1,1.);vRest=ax.rgb;vAct=st.rgb;vEmb=st.a;vA=ax.a;gl_Position=c;}`,
+  `#version 300 es
+precision highp float;in vec2 vUv;in vec3 vRest,vAct;in float vEmb,vA,vK,vSeed;out vec4 o;uniform float uGlow;
+float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
+void main(){vec2 uv=vUv*vK;float d=length(uv),soft=.1+(1.-vK)*.9,body=1.-smoothstep(1.-soft,1.+soft,d),z=sqrt(max(0.,1.-d*d));
+ vec3 n=vec3(uv,z),emb=vec3(1.,.5,.12)*vEmb;float rim=pow(1.-z,2.5)*body,lit=max(0.,dot(n,vec3(-.42,.52,.74)))*body;
+ vec2 su=uv/(z+.6)*3.+vSeed*17.;float tx=ns(su)*.6+ns(su*2.3)*.4,spk=pow(ns(su*3.1+5.),6.)*body;
+ vec3 c=vRest*(.05*body+.22*lit*(.6+.8*tx)+.8*rim);
+ c+=(vRest*.28+vAct*1.2+emb*1.1)*exp(-d*d*9.);
+ c+=(vAct*2.+emb*1.6+vRest*.12)*spk*1.5;
+ c+=(vRest*.016+vAct*.35+emb*.07)*exp(-d*1.4)*(.4+uGlow);
+ o=vec4(c*vA*vK*vK,1.);}`],
+  lines: [COMMON + `layout(location=0) in vec3 aE;uniform float uSeg;out vec3 vCol;
+void main(){int ia=int(aE.x+.5),ib=int(aE.y+.5),v=gl_VertexID;float t=float(v/2+v%2)/uSeg;
+ vec4 A=nodeP(ia),B=nodeP(ib);vec3 p=bez(A.xyz,ctrlP(A.xyz,B.xyz,aE.z),B.xyz,t);
+ vec4 sa=texelFetch(uState,tc(ia),0),sb=texelFetch(uState,tc(ib),0),xa=texelFetch(uAux,tc(ia),0),xb=texelFetch(uAux,tc(ib),0);
+ vec4 c=uVP*vec4(p,1.);float z=max(c.w,.05);vec3 act=sa.rgb*exp(-t*2.2)+sb.rgb*exp(-(1.-t)*2.2);
+ vCol=(mix(xa.rgb,xb.rgb,t)*.13*uDe+act*.8)*min(xa.a,xb.a)/(1.+coc(z)*.25);gl_Position=c;}`,
+  `#version 300 es
+precision highp float;in vec3 vCol;out vec4 o;void main(){o=vec4(vCol,1.);}`],
+  beads: [COMMON + `layout(location=0) in vec3 aE;uniform float uBeads;out vec3 vCol;out float vS;
+void main(){int ia=int(aE.x+.5),ib=int(aE.y+.5);float k=float(gl_VertexID),s=aE.z,t=clamp((k+.5+(h1(s*91.+k)-.5)*.8)/uBeads,0.,1.);
+ vec4 A=nodeP(ia),B=nodeP(ib);vec3 p=bez(A.xyz,ctrlP(A.xyz,B.xyz,s),B.xyz,t);
+ p+=(vec3(h1(s*3.+k*1.3),h1(s*5.+k*2.7),h1(s*7.+k*5.1))-.5)*(.006+length(B.xyz-A.xyz)*.018);
+ vec4 sa=texelFetch(uState,tc(ia),0),sb=texelFetch(uState,tc(ib),0),xa=texelFetch(uAux,tc(ia),0),xb=texelFetch(uAux,tc(ib),0);
+ vec4 c=uVP*vec4(p,1.);float z=max(c.w,.05),sh=.45+.55*pow(.5+.5*sin(t*14.-uTime*1.4*uDrift+s*40.),3.);
+ vec3 act=sa.rgb*exp(-t*2.2)+sb.rgb*exp(-(1.-t)*2.2);
+ float base=(.55+.5*h1(s*7.+k))*uDpr,sz=base+coc(z);vS=base/sz;
+ vCol=(mix(xa.rgb,xb.rgb,t)*.42*sh*uDe+act*1.2)*min(xa.a,xb.a)*vS*vS;gl_PointSize=min(sz*2.,uMaxPt);gl_Position=c;}`, POINT_FS],
+  dend: [COMMON + `layout(location=0) in float aI;uniform float uL;out vec3 vCol;out float vS;
+void main(){int i=int(aI+.5),L=int(uL),v=gl_VertexID,b=v/L,s=v-b*L;float f=(float(s)+1.)/uL;
+ vec4 P=nodeP(i),st=texelFetch(uState,tc(i),0),ax=texelFetch(uAux,tc(i),0);float sd=h1(float(i)*3.17+float(b)*7.31);
+ vec3 dir=normalize(vec3(h1(sd*11.),h1(sd*23.),h1(sd*37.))-.5+vec3(1e-3)),bend=normalize(cross(dir,vec3(.31,.95,.17)))*(h1(sd*53.)-.5)*1.6;
+ float len=P.w*(5.+7.*h1(sd*71.));vec3 p=P.xyz+(dir*f+bend*f*f)*len+bend*uDrift*.15*P.w*sin(uTime*1.1+sd*30.)*f;
+ vec4 c=uVP*vec4(p,1.);float z=max(c.w,.05),fall=1.-f*.85,r=P.w*uPx/z,base=max(.45,.07*r*fall+.4)*uDpr,sz=base+coc(z);vS=base/sz;
+ vCol=(ax.rgb*.75*fall+st.rgb*1.5*fall*fall+vec3(1.,.5,.12)*st.a*.5*fall)*ax.a*vS*vS*min(1.,r*.25);gl_PointSize=min(sz*2.,uMaxPt);gl_Position=c;}`, POINT_FS],
+  shell: [COMMON + `layout(location=0) in vec4 aP;uniform float uShellA,uShellK;out vec3 vCol;out float vS;
+void main(){float s=h1(float(gl_VertexID)*.37);vec3 p=aP.xyz+uDrift*.01*vec3(sin(uTime*.3+s*50.),sin(uTime*.23+s*70.),sin(uTime*.27+s*20.));
+ vec4 c=uVP*vec4(p,1.);float z=max(c.w,.05),base=(.45+.5*aP.w)*uDpr*(.7+.5*uShellK),sz=base+coc(z);vS=base/sz;
+ vCol=vec3(.14,.36,1.)*uShellK*aP.w*(.65+.35*sin(uTime*(.6+s*2.)*uDrift+s*60.))*uShellA*vS*vS;gl_PointSize=min(sz*2.,uMaxPt);gl_Position=c;}`, POINT_FS],
+  dust: [COMMON + `layout(location=0) in vec4 aP;out vec3 vCol;out float vS;
+void main(){float s=aP.w;vec3 p=aP.xyz+uDrift*.12*vec3(sin(uTime*.04+s*31.),sin(uTime*.03+s*17.),cos(uTime*.035+s*23.));
+ vec4 c=uVP*vec4(p,1.);float z=max(c.w,.05),big=step(.93,s);
+ vec3 col=s>.985?vec3(1.,.5,.18):s>.965?vec3(.6,.32,1.):vec3(.22,.45,1.);
+ float base=(.5+big*2.2+h1(s*9.)*.6)*uDpr,sz=base+coc(z)*1.3;vS=base/sz;
+ vCol=col*(.1+big*.22)*(.6+.4*sin(uTime*(.5+s)*uDrift+s*90.))*pow(vS,1.1);gl_PointSize=min(sz*2.,uMaxPt);gl_Position=c;}`, POINT_FS],
+  fx: [COMMON + `layout(location=0) in vec2 aC;layout(location=1) in vec4 aA;layout(location=2) in vec4 aB;layout(location=3) in vec4 aCol;
+out vec2 vUv;out vec4 vCol;out float vT;
+void main(){int ia=int(aA.x+.5),ib=int(aA.y+.5);vec4 A=nodeP(ia);vec3 p;bool ring=aB.y>.5&&aB.y<1.5;
+ if(ring)p=A.xyz;else{vec4 B=nodeP(ib);p=bez(A.xyz,ctrlP(A.xyz,B.xyz,aA.z),B.xyz,aA.w);}
+ p+=(vec3(h1(aB.w*13.1),h1(aB.w*27.3),h1(aB.w*41.7))-.5)*aB.z;
+ vec4 c=uVP*vec4(p,1.);float z=max(c.w,.05),r=ring?A.w*uPx/z*aB.x:max(aB.x*.01*uPx/z,1.5*uDpr);r+=coc(z)*.5;
+ c.xy+=aC*r*2./uRes*c.w;vUv=aC;vCol=aCol;vT=aB.y;gl_Position=c;}`,
+  `#version 300 es
+precision highp float;in vec2 vUv;in vec4 vCol;in float vT;out vec4 o;
+void main(){float d=length(vUv);if(d>1.)discard;float a=vT<.5?exp(-d*d*12.)*1.8+exp(-d*3.5)*.45:vT<1.5?exp(-pow((d-.78)/.08,2.))*.9+exp(-d*d*3.)*.05:exp(-d*d*18.)*2.;o=vec4(vCol.rgb*vCol.a*a,1.);}`],
+  neb: [FULL_VS, `#version 300 es
+precision highp float;in vec2 vUv;out vec4 o;
+float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<6;i++){s+=a*ns(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return s;}
+void main(){vec2 p=vUv*vec2(3.2,2.);float n=fbm(p+fbm(p*1.3)*1.2),m=fbm(p*1.7+7.);
+ vec3 c=vec3(.006,.012,.04)+vec3(.04,.09,.3)*pow(n,3.5)*.9+vec3(.16,.04,.3)*pow(m,4.5)*.7;
+ c+=vec3(.5,.18,.04)*pow(max(0.,fbm(p*2.3+3.)-.45),2.)*.7*smoothstep(.7,0.,length(vUv-vec2(.12,.18)));o=vec4(c,1.);}`],
+  bg: [FULL_VS, `#version 300 es
+precision highp float;in vec2 vUv;out vec4 o;uniform sampler2D uNeb;uniform float uTime;uniform vec2 uRes;
+void main(){vec3 c=texture(uNeb,vUv*.92+.04+vec2(sin(uTime*.01),cos(uTime*.013))*.02).rgb;
+ c+=vec3(.006,.012,.035)*max(1.-length((vUv-vec2(.5,.48))*vec2(uRes.x/uRes.y,1.))*.8,0.)*1.5;o=vec4(c,1.);}`],
+  down: [FULL_VS, `#version 300 es
+precision highp float;in vec2 vUv;out vec4 o;uniform sampler2D uT;uniform vec2 uTx;uniform float uTh;
+void main(){vec3 c=texture(uT,vUv).rgb*4.+texture(uT,vUv+uTx*vec2(-1,-1)).rgb+texture(uT,vUv+uTx*vec2(1,-1)).rgb+texture(uT,vUv+uTx*vec2(-1,1)).rgb+texture(uT,vUv+uTx*vec2(1,1)).rgb;c/=8.;
+ if(uTh>0.){float b=max(c.r,max(c.g,c.b));c*=max(b-uTh,0.)/max(b,1e-4);}o=vec4(c,1.);}`],
+  up: [FULL_VS, `#version 300 es
+precision highp float;in vec2 vUv;out vec4 o;uniform sampler2D uT;uniform vec2 uTx;
+void main(){vec3 c=(texture(uT,vUv+uTx*vec2(-1,0)).rgb+texture(uT,vUv+uTx*vec2(1,0)).rgb+texture(uT,vUv+uTx*vec2(0,-1)).rgb+texture(uT,vUv+uTx*vec2(0,1)).rgb)*2.;
+ c+=texture(uT,vUv+uTx*vec2(-1,-1)).rgb+texture(uT,vUv+uTx*vec2(1,-1)).rgb+texture(uT,vUv+uTx*vec2(-1,1)).rgb+texture(uT,vUv+uTx*vec2(1,1)).rgb+texture(uT,vUv).rgb*4.;o=vec4(c/16.,1.);}`],
+  comp: [FULL_VS, `#version 300 es
+precision highp float;in vec2 vUv;out vec4 o;uniform sampler2D uScene,uBloom;uniform float uGlow,uTime,uLv;uniform vec2 uRes;
+void main(){vec3 c=texture(uScene,vUv).rgb+texture(uBloom,vUv).rgb*uGlow*2.2/uLv;
+ c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14);
+ c*=1.-smoothstep(.45,1.15,length((vUv-.5)*vec2(uRes.x/uRes.y,1.)))*.6;
+ c+=(fract(sin(dot(gl_FragCoord.xy+fract(uTime)*91.,vec2(12.9898,78.233)))*43758.5453)-.5)/128.;o=vec4(clamp(c,0.,1.),1.);}`],
+};
+function program([vs, fs]) {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  p.loc = {}; return p;
+}
+const PR = Object.fromEntries(Object.entries(SRC).map(([k, v]) => [k, program(v)]));
+function uni(p, vals) {
+  gl.useProgram(p);
+  for (const n in vals) {
+    const l = n in p.loc ? p.loc[n] : (p.loc[n] = gl.getUniformLocation(p, n)), v = vals[n];
+    if (l === null) continue;
+    if (typeof v === 'number') gl.uniform1f(l, v); else if (v.length === 2) gl.uniform2fv(l, v); else if (v.length === 16) gl.uniformMatrix4fv(l, false, v);
+  }
+}
+function units(p, map) { gl.useProgram(p); for (const n in map) gl.uniform1i(gl.getUniformLocation(p, n), map[n]); }
+for (const k of ['node', 'lines', 'beads', 'dend', 'shell', 'dust', 'fx']) units(PR[k], {uPosA: 0, uPosB: 1, uState: 2, uAux: 3});
+units(PR.bg, {uNeb: 4}); units(PR.down, {uT: 5}); units(PR.up, {uT: 5}); units(PR.comp, {uScene: 5, uBloom: 6});
+
+function buffer(data, usage = gl.STATIC_DRAW) { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, usage); return b; }
+function vao(attrs) { // attrs: [buffer, location, size, divisor, stride, offset]
+  const v = gl.createVertexArray(); gl.bindVertexArray(v);
+  for (const [b, loc, size, div, stride = 0, off = 0] of attrs) { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride, off); gl.vertexAttribDivisor(loc, div); }
+  gl.bindVertexArray(null); return v;
+}
+const quadBuf = buffer(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])), idxBuf = buffer(new Float32Array(1)), edgeBuf = buffer(new Float32Array(3)),
+  shellBuf = buffer(new Float32Array(4)), dustBuf = buffer(new Float32Array(4)), MAXFX = 8000, fxData = new Float32Array(MAXFX * 12), fxBuf = buffer(fxData, gl.DYNAMIC_DRAW);
+const V = {node: vao([[quadBuf, 0, 2, 0], [idxBuf, 1, 1, 1]]), edge: vao([[edgeBuf, 0, 3, 1]]), dend: vao([[idxBuf, 0, 1, 1]]), shell: vao([[shellBuf, 0, 4, 0]]), dust: vao([[dustBuf, 0, 4, 0]]),
+  fx: vao([[quadBuf, 0, 2, 0], [fxBuf, 1, 4, 1, 48, 0], [fxBuf, 2, 4, 1, 48, 16], [fxBuf, 3, 4, 1, 48, 32]]), none: gl.createVertexArray()};
+function tex(filter) { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, filter], [gl.TEXTURE_MAG_FILTER, filter], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; }
+const T = {posA: tex(gl.NEAREST), posB: tex(gl.NEAREST), state: tex(gl.NEAREST), aux: tex(gl.NEAREST)};
+function putTex(t, data, sub) { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t); if (sub) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1024, rows, gl.RGBA, gl.FLOAT, data); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 1024, rows, 0, gl.RGBA, gl.FLOAT, data); }
+// render targets: HDR when the GPU can render half floats
+let FMT = null;
+function target(w, h) {
+  const t = tex(gl.LINEAR), f = gl.createFramebuffer();
+  const make = fmt => { gl.texImage2D(gl.TEXTURE_2D, 0, fmt[0], w, h, 0, gl.RGBA, fmt[1], null); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; };
+  if (!FMT) FMT = gl.getExtension('EXT_color_buffer_float') && make([gl.RGBA16F, gl.HALF_FLOAT]) ? [gl.RGBA16F, gl.HALF_FLOAT] : [gl.RGBA8, gl.UNSIGNED_BYTE];
+  make(FMT);
+  return {t, f, w, h};
+}
+const drop = r => { if (r) { gl.deleteTexture(r.t); gl.deleteFramebuffer(r.f); } };
+const neb = target(512, 320);
+gl.bindFramebuffer(gl.FRAMEBUFFER, neb.f); gl.viewport(0, 0, 512, 320); gl.useProgram(PR.neb); gl.bindVertexArray(V.none); gl.drawArrays(gl.TRIANGLES, 0, 3);
+let scene = null, levels = [], dpr = 1, cssW = 1, cssH = 1, udpr = 1, remPx = 14;
+function resize() {
+  cssW = innerWidth; cssH = innerHeight;
+  dpr = Math.min(devicePixelRatio || 1, Math.sqrt(QUAL[S.quality].px / (cssW * cssH)));
+  cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
+  udpr = Math.min(devicePixelRatio || 1, 2); ui.width = Math.round(cssW * udpr); ui.height = Math.round(cssH * udpr);
+  remPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 14;
+  drop(scene); levels.forEach(drop); scene = target(cv.width, cv.height); levels = [];
+  let w = cv.width, h = cv.height;
+  for (let k = 0; k < QUAL[S.quality].bloom; k++) { w = Math.max(1, w >> 1); h = Math.max(1, h >> 1); levels.push(target(w, h)); }
+  overlayDirty = true;
+}
+
+// ---------- scene state
+let G = null, rows = 1, posA, posB, morph = 1, shellA = 1, shellN = 0, dustN = 0, beadsN = 0, idleCleared = false;
+let heat, tau, col, ember, fade, fadeT, stateData, auxData, wasHot = false, auxDirty = false, hot = false, overlayDirty = true;
+let sel = -1, hover = -1, focused = false, recent = null;
+const impulses = [], rings = [], born = [];
+const DLEN = 14;
+function load(d) {
+  const oldPaths = G ? new Set(G.nodes.map(n => n.path)) : null, selPath = sel >= 0 ? G.nodes[sel].path : null;
+  G = buildGraph(d); const N = G.N; rows = Math.max(1, Math.ceil(N / 1024));
+  heat = new Float32Array(N); tau = new Float32Array(N).fill(1); col = new Float32Array(N * 3); ember = new Float32Array(N);
+  fade = new Float32Array(N).fill(1); fadeT = new Float32Array(N).fill(1);
+  stateData = new Float32Array(rows * 4096); auxData = new Float32Array(rows * 4096);
+  impulses.length = rings.length = born.length = 0; sel = hover = -1; recent = null;
+  gl.bindBuffer(gl.ARRAY_BUFFER, idxBuf); gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from({length: N}, (_, i) => i), gl.STATIC_DRAW);
+  const eb = new Float32Array(Math.max(1, G.links.length) * 3); G.links.forEach(([a, b], k) => eb.set([a, b, lseed(k)], k * 3));
+  gl.bindBuffer(gl.ARRAY_BUFFER, edgeBuf); gl.bufferData(gl.ARRAY_BUFFER, eb, gl.STATIC_DRAW);
+  posB = shapePos(S.shape); posA = posB; morph = 1;
+  putTex(T.posA, posA); putTex(T.posB, posB); putTex(T.state, stateData); writeAux(); putTex(T.aux, auxData);
+  decor(); renderStats(); renderLegend();
+  if (selPath && G.byPath.has(selPath)) select(G.byPath.get(selPath)); else hideDetails();
+  if (oldPaths) G.nodes.forEach((n, i) => { if (!oldPaths.has(n.path)) { born.push({i, t: performance.now()}); for (const age of [0, -.35, -.7]) rings.push({i, age, dur: 1.4, rgb: [1, 1, 1], size: 10}); } });
+}
+function decor() {
+  const q = QUAL[S.quality].part * S.particles, shape = S.shape;
+  shellN = Math.round({brain: 16000, sphere: 5000, galaxy: 7500, network: 1500, hollow: 4000, core: 4000, helix: 3500, cube: 3500, torus: 4500, tree: 4500, flat: 3000}[shape] * q);
+  gl.bindBuffer(gl.ARRAY_BUFFER, shellBuf); gl.bufferData(gl.ARRAY_BUFFER, shellPoints(shape, Math.max(shellN, 1)), gl.STATIC_DRAW);
+  dustN = Math.round(2200 * q);
+  gl.bindBuffer(gl.ARRAY_BUFFER, dustBuf); gl.bufferData(gl.ARRAY_BUFFER, dustPoints(Math.max(dustN, 1)), gl.STATIC_DRAW);
+  beadsN = G.links.length ? Math.min(Math.round(24 * q), Math.floor(300000 / G.links.length)) : 0;
+}
+function writeAux() { const k = clamp(Math.sqrt(250 / G.N), .3, 1); for (let i = 0; i < G.N; i++) { auxData[i * 4] = G.rest[i * 3] * k; auxData[i * 4 + 1] = G.rest[i * 3 + 1] * k; auxData[i * 4 + 2] = G.rest[i * 3 + 2] * k; auxData[i * 4 + 3] = fade[i]; } }
+function setShape(shape) {
+  if (!SHAPES.includes(shape)) return;
+  document.querySelectorAll('#shapeMenu [data-shape]').forEach(b => { b.setAttribute('aria-checked', b.dataset.shape === shape); if (b.dataset.shape === shape) $('shapeName').textContent = b.lastChild.textContent; });
+  if (!G || shape === S.shape && morph >= 1) { S.shape = shape; return; }
+  const now = new Float32Array(rows * 4096), e = ease(morph); // freeze the blend we are in, then blend to the new shape
+  for (let i = 0; i < now.length; i++) now[i] = posA[i] + (posB[i] - posA[i]) * e;
+  S.shape = shape; saveSettings(); posA = now; posB = shapePos(shape); morph = 0; shellA = 0;
+  putTex(T.posA, posA); putTex(T.posB, posB); decor();
+  cam.pitchGoal = {brain: .16, sphere: .25, galaxy: .75, network: .2, hollow: .25, core: .85, helix: .12, cube: .42, torus: .6, tree: .1, flat: 1}[shape];
+  if (focused && sel >= 0) focusOn(sel);
+}
+function nodePos(i) { // what the vertex shaders compute, for picking and labels
+  const e = ease(morph), s = h1(i), dr = reduceMotion ? 0 : .011, k = i * 4;
+  return [posA[k] + (posB[k] - posA[k]) * e + dr * Math.sin(tNow * .37 + s * 40), posA[k + 1] + (posB[k + 1] - posA[k + 1]) * e + dr * Math.sin(tNow * .29 + s * 90), posA[k + 2] + (posB[k + 2] - posA[k + 2]) * e + dr * Math.sin(tNow * .31 + s * 17)];
+}
+
+// ---------- activation and synaptic propagation (only along real links)
+function agentRGB(name) { return agentInfo(name).rgb; }
+function flash(i, rgb, amt, t) { if (amt >= heat[i] * .7) col.set(rgb, i * 3); heat[i] = Math.max(heat[i], amt); tau[i] = Math.max(t, heat[i] > amt ? tau[i] : 0); }
+function activate(i, agent, kind) {
+  if (!G || i < 0 || i >= G.N) return;
+  const m = S.intensity, rgb = kind === 'read' ? agentRGB(agent) : hex(KIND[kind]);
+  const amt = (kind === 'write' ? 1.4 : kind === 'edit' ? 1.25 : 1) * (.7 + .6 * m);
+  flash(i, rgb, amt, kind === 'read' ? 1.8 : 2.6);
+  if (kind !== 'read') ember[i] = Math.max(ember[i], .6);
+  rings.push({i, age: 0, dur: 1.1, rgb, size: kind === 'write' ? 10 : 8});
+  if (kind === 'write') rings.push({i, age: -.2, dur: 1.3, rgb, size: 14});
+  recent = {i, t: performance.now(), text: KINDWORD[kind] + ' by ' + agent, color: kind === 'read' ? agentInfo(agent).color : KIND[kind]};
+  const hops = m < .34 ? 1 : m < .67 ? 2 : 3, caps = [Math.round(4 + 12 * m), Math.round(1 + 3 * m), 2];
+  const plan = planCascade(G.adj, i, hops, caps, Math.random), kids = plan.map(() => []);
+  plan.forEach((h, k) => { if (h.parent >= 0) kids[h.parent].push(k); });
+  const cas = {plan, kids, rgb, amt, write: kind !== 'read'};
+  plan.forEach((h, k) => { if (h.parent < 0) launch(cas, k, Math.random() * .15); });
+}
+function launch(cas, k, delay) {
+  if (impulses.length > 900) return; // keeps very busy moments cheap
+  const h = cas.plan[k], a = h.from * 4, b = h.to * 4, len = Math.hypot(posB[a] - posB[b], posB[a + 1] - posB[b + 1], posB[a + 2] - posB[b + 2]);
+  const dur = (.35 + .6 * len) * (reduceMotion ? .5 : 1);
+  impulses.push({cas, k, link: h.link, rev: G.links[h.link][0] !== h.from, t: -delay / dur, dur});
+}
+function arrive(p) {
+  const h = p.cas.plan[p.k], amt = p.cas.amt * Math.pow(.58, h.depth);
+  flash(h.to, p.cas.rgb, amt, 1.3);
+  if (h.depth === 1) rings.push({i: h.to, age: 0, dur: .8, rgb: p.cas.rgb, size: 5});
+  for (const k of p.cas.kids[p.k]) launch(p.cas, k, 0);
+}
+bus.on(e => { if (e.type === 'touch') activate(e.i, e.agent, e.kind); else if (e.type === 'reload') reload(); });
+
+// ---------- camera
+const cam = {yaw: 1.15, pitch: .16, dist: 3.3, t: [0, 0, 0], vyaw: 0, vpitch: 0, goalDist: 3.3, goalT: [0, 0, 0], pitchGoal: null};
+const FOV = .7;
+let VP = null, tNow = 0;
+function matrices() {
+  const cp = Math.cos(cam.pitch), eye = [cam.t[0] + cam.dist * cp * Math.sin(cam.yaw), cam.t[1] + cam.dist * Math.sin(cam.pitch), cam.t[2] + cam.dist * cp * Math.cos(cam.yaw)];
+  const z = norm(sub(eye, cam.t)), x = norm(cross([0, 1, 0], z)), y = cross(z, x);
+  const view = [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, eye), -dot(y, eye), -dot(z, eye), 1];
+  const f = 1 / Math.tan(FOV / 2), a = cssW / cssH, n = .05, fa = 60;
+  const proj = [f / a, 0, 0, 0, 0, f, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0];
+  const o = new Float32Array(16);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += proj[k * 4 + r] * view[c * 4 + k]; o[c * 4 + r] = s; }
+  return o;
+}
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+function focusOn(i) { const p = shapePos(S.shape); cam.goalT = [p[i * 4], p[i * 4 + 1], p[i * 4 + 2]]; focused = true; setFade(); }
+function unfocus() { cam.goalT = [0, 0, 0]; focused = false; setFade(); }
+
+// ---------- per frame
+let dragging = false;
+function update(dt) {
+  const k = 1 - Math.exp(-dt * 3);
+  if (!dragging) {
+    cam.yaw += cam.vyaw * dt; cam.pitch += cam.vpitch * dt; cam.vyaw *= Math.exp(-dt * 3); cam.vpitch *= Math.exp(-dt * 3);
+    if (S.rotate && !reduceMotion) cam.yaw += dt * .07;
+  }
+  if (cam.pitchGoal != null) { cam.pitch += (cam.pitchGoal - cam.pitch) * (1 - Math.exp(-dt * 2)); if (Math.abs(cam.pitchGoal - cam.pitch) < .002) cam.pitchGoal = null; }
+  cam.pitch = clamp(cam.pitch, -1.3, 1.3);
+  cam.dist += (cam.goalDist - cam.dist) * k; for (let q = 0; q < 3; q++) cam.t[q] += (cam.goalT[q] - cam.t[q]) * k;
+  if (morph < 1) morph = Math.min(1, morph + dt / 1.6);
+  if (shellA < 1) shellA = Math.min(1, shellA + dt / 1.6);
+  for (let j = impulses.length - 1; j >= 0; j--) { const p = impulses[j]; p.t += dt / p.dur; if (p.t >= 1) { impulses.splice(j, 1); arrive(p); } }
+  for (let j = rings.length - 1; j >= 0; j--) if ((rings[j].age += dt) > rings[j].dur) rings.splice(j, 1);
+  hot = false;
+  for (let i = 0; i < G.N; i++) {
+    if (heat[i] > .003) { heat[i] *= Math.exp(-dt / tau[i]); hot = true; } else heat[i] = 0;
+    if (ember[i] > .003) { ember[i] *= Math.exp(-dt / 25); hot = true; } else ember[i] = 0;
+    if (fade[i] !== fadeT[i]) { fade[i] += (fadeT[i] - fade[i]) * Math.min(1, dt * 6); if (Math.abs(fade[i] - fadeT[i]) < .01) fade[i] = fadeT[i]; auxDirty = true; }
+  }
+  if (hot || wasHot) {
+    for (let i = 0; i < G.N; i++) { const h = heat[i]; stateData[i * 4] = col[i * 3] * h; stateData[i * 4 + 1] = col[i * 3 + 1] * h; stateData[i * 4 + 2] = col[i * 3 + 2] * h; stateData[i * 4 + 3] = ember[i]; }
+    putTex(T.state, stateData, true);
+  }
+  wasHot = hot;
+  if (auxDirty) { writeAux(); putTex(T.aux, auxData, true); auxDirty = false; }
+}
+function buildFx() {
+  let n = 0;
+  const put = (ia, ib, seed, t, size, type, jit, js, c, a) => {
+    if (n >= MAXFX) return; const o = n++ * 12;
+    fxData[o] = ia; fxData[o + 1] = ib; fxData[o + 2] = seed; fxData[o + 3] = t; fxData[o + 4] = size; fxData[o + 5] = type; fxData[o + 6] = jit; fxData[o + 7] = js;
+    fxData[o + 8] = c[0]; fxData[o + 9] = c[1]; fxData[o + 10] = c[2]; fxData[o + 11] = a;
+  };
+  for (const p of impulses) {
+    if (p.t < 0) continue;
+    const [a, b] = G.links[p.link], s = lseed(p.link), amt = Math.min(1.4, p.cas.amt * Math.pow(.62, p.cas.plan[p.k].depth - 1)), at = u => p.rev ? 1 - u : u;
+    put(a, b, s, at(p.t), .9 + amt * .6, 0, 0, 0, p.cas.rgb, 1);
+    for (let j = 1; j <= 6; j++) { const u = p.t - j * .035; if (u < 0) break; put(a, b, s, at(u), (.9 + amt * .6) * (1 - j * .11), 0, 0, 0, p.cas.rgb, (1 - j / 7) * .65); }
+    if (!reduceMotion) for (let j = 0; j < 2; j++) { const u = p.t - Math.random() * .12; if (u > 0) put(a, b, s, at(u), .3, 2, .015 + Math.random() * .025, Math.random() * 100, p.cas.rgb, .8); }
+  }
+  for (const r of rings) { if (r.age < 0) continue; const f = r.age / r.dur; put(r.i, r.i, 0, 0, 1.5 + ease(f) * r.size, 1, 0, 0, r.rgb, (1 - f) * .9); }
+  return n;
+}
+function render() {
+  VP = matrices();
+  const W = cv.width, H = cv.height, px = H / (2 * Math.tan(FOV / 2));
+  const common = {uVP: VP, uMorph: ease(morph), uTime: tNow, uDrift: reduceMotion ? 0 : 1, uPx: px, uFocal: cam.dist, uDof: S.depth * .014 * (S.quality === 'low' ? .5 : 1), uDpr: dpr, uMaxPt: maxPt, uRes: [W, H], uGlow: S.glow, uDe: clamp(Math.sqrt(800 / Math.max(1, G.links.length)), .2, 1)};
+  [[T.posA, 0], [T.posB, 1], [T.state, 2], [T.aux, 3], [neb.t, 4]].forEach(([t, u]) => { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, t); });
+  gl.bindFramebuffer(gl.FRAMEBUFFER, scene.f); gl.viewport(0, 0, W, H);
+  gl.disable(gl.BLEND); uni(PR.bg, {uTime: tNow, uRes: [W, H]}); gl.bindVertexArray(V.none); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+  const N = G.N, E = G.links.length;
+  if (dustN) { uni(PR.dust, common); gl.bindVertexArray(V.dust); gl.drawArrays(gl.POINTS, 0, dustN); }
+  if (shellN) { uni(PR.shell, {...common, uShellA: ease(shellA), uShellK: STRUCT.includes(S.shape) ? 1.8 : S.shape === 'brain' ? 2 : 1}); gl.bindVertexArray(V.shell); gl.drawArrays(gl.POINTS, 0, shellN); }
+  if (E) {
+    uni(PR.lines, {...common, uSeg: 12}); gl.bindVertexArray(V.edge); gl.drawArraysInstanced(gl.LINES, 0, 24, E);
+    if (beadsN) { uni(PR.beads, {...common, uBeads: beadsN}); gl.drawArraysInstanced(gl.POINTS, 0, beadsN, E); }
+  }
+  const branches = N > 4000 ? 4 : 9;
+  uni(PR.dend, {...common, uL: DLEN}); gl.bindVertexArray(V.dend); gl.drawArraysInstanced(gl.POINTS, 0, branches * DLEN, N);
+  uni(PR.node, common); gl.bindVertexArray(V.node); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, N);
+  const fx = buildFx();
+  if (fx) { gl.bindBuffer(gl.ARRAY_BUFFER, fxBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, fxData, 0, fx * 12); uni(PR.fx, common); gl.bindVertexArray(V.fx); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, fx); }
+  // bloom: blur down a chain of smaller copies, then add them back up
+  gl.bindVertexArray(V.none); gl.disable(gl.BLEND); gl.activeTexture(gl.TEXTURE5);
+  let src = scene;
+  levels.forEach((l, k) => { gl.bindFramebuffer(gl.FRAMEBUFFER, l.f); gl.viewport(0, 0, l.w, l.h); gl.bindTexture(gl.TEXTURE_2D, src.t); uni(PR.down, {uTx: [1 / src.w, 1 / src.h], uTh: k ? 0 : .12}); gl.drawArrays(gl.TRIANGLES, 0, 3); src = l; });
+  gl.enable(gl.BLEND);
+  for (let k = levels.length - 1; k > 0; k--) { const s = levels[k], d = levels[k - 1]; gl.bindFramebuffer(gl.FRAMEBUFFER, d.f); gl.viewport(0, 0, d.w, d.h); gl.bindTexture(gl.TEXTURE_2D, s.t); uni(PR.up, {uTx: [1 / s.w, 1 / s.h]}); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+  gl.disable(gl.BLEND);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
+  gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, scene.t); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, levels[0].t);
+  uni(PR.comp, {uGlow: S.glow, uTime: tNow, uRes: [W, H], uLv: levels.length}); gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+// ---------- labels, callouts, picking (2D overlay; only a few labels at a time)
+let SX = new Float32Array(0), SY = SX, SR = SX, SW = SX;
+function project() {
+  const N = G.N; if (SX.length !== N) { SX = new Float32Array(N); SY = new Float32Array(N); SR = new Float32Array(N); SW = new Float32Array(N); }
+  const pxc = cssH / (2 * Math.tan(FOV / 2)), m = VP;
+  for (let i = 0; i < N; i++) {
+    const [x, y, z] = nodePos(i), w = m[3] * x + m[7] * y + m[11] * z + m[15];
+    SW[i] = w; if (w < .05) { SR[i] = 0; continue; }
+    SX[i] = ((m[0] * x + m[4] * y + m[8] * z + m[12]) / w * .5 + .5) * cssW; SY[i] = (.5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w * .5) * cssH; SR[i] = G.size[i] * pxc / w;
+  }
+}
+function projectPoint([x, y, z]) { const m = VP, w = m[3] * x + m[7] * y + m[11] * z + m[15]; return w < .05 ? null : [((m[0] * x + m[4] * y + m[8] * z + m[12]) / w * .5 + .5) * cssW, (.5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w * .5) * cssH]; }
+function pick(x, y) { let best = -1, bd = 1e9; for (let i = 0; i < G.N; i++) { if (!SR[i] || fade[i] < .5) continue; const d = Math.hypot(SX[i] - x, SY[i] - y), r = Math.max(10, SR[i] * 2.5); if (d < r && d < bd) { bd = d; best = i; } } return best; }
+function overlay() {
+  project();
+  const L = [], now = performance.now(), fs = remPx * .85;
+  if (sel >= 0) L.push({i: sel, call: true, title: G.nodes[sel].name, sub: G.adj[sel].length + ' connections', color: '#cfe6ff'});
+  else if (recent && now - recent.t < 5000) L.push({i: recent.i, call: true, title: G.nodes[recent.i].name, sub: recent.text, color: recent.color, a: Math.min(1, (5000 - (now - recent.t)) / 800)});
+  if (hover >= 0 && hover !== sel) L.push({i: hover, text: G.nodes[hover].name, color: '#ffffff'});
+  for (const b of born) if (now - b.t < 6000) L.push({i: b.i, text: 'new · ' + G.nodes[b.i].name, color: '#ffffff'});
+  const lit = []; for (let i = 0; i < G.N; i++) if (heat[i] > .35) lit.push(i);
+  lit.sort((a, b) => heat[b] - heat[a]).slice(0, 10).forEach(i => L.push({i, text: G.nodes[i].name, color: `rgba(${[...col.slice(i * 3, i * 3 + 3)].map(c => Math.round(140 + 115 * Math.min(1, c)))},${Math.min(1, heat[i])})`}));
+  if (sel >= 0) G.adj[sel].slice(0, 30).forEach(([j]) => L.push({i: j, text: G.nodes[j].name, color: 'rgba(200,225,255,.85)'}));
+  if (S.labels && cam.dist < 2.5) { const big = []; for (let i = 0; i < G.N; i++) if (SR[i] > 4.5 && fade[i] > .5) big.push(i); big.sort((a, b) => SR[b] - SR[a]).slice(0, 40).forEach(i => L.push({i, text: G.nodes[i].name, color: 'rgba(190,215,255,.7)'})); }
+  if (S.shape === 'tree' && morph >= 1 && G.tree) for (const t of G.tree.tips) L.push({pos: t.p, text: t.label, color: 'rgba(150,200,255,.8)'});
+  if (!L.length && idleCleared && !overlayDirty) return;
+  ctx.setTransform(udpr, 0, 0, udpr, 0, 0); ctx.clearRect(0, 0, cssW, cssH); overlayDirty = false; idleCleared = !L.length;
+  const boxes = [], seen = new Set(), free = (x, y, w, h) => !boxes.some(b => x < b[0] + b[2] && x + w > b[0] && y < b[1] + b[3] && y + h > b[1]);
+  ctx.textBaseline = 'middle';
+  for (const l of L) {
+    let x, y;
+    if (l.pos) { const q = projectPoint(l.pos); if (!q) continue; [x, y] = q; }
+    else { if (seen.has(l.i) || !SR[l.i]) continue; x = SX[l.i]; y = SY[l.i]; }
+    if (x < -50 || y < -50 || x > cssW + 50 || y > cssH + 50) continue;
+    if (l.call) {
+      ctx.font = `600 ${fs * 1.25}px system-ui,sans-serif`; const tw = ctx.measureText(l.title).width; ctx.font = `${fs}px system-ui,sans-serif`;
+      const w = Math.max(tw, ctx.measureText(l.sub).width) + fs * 2.4, h = fs * 3.6, right = x + 60 + w < cssW - 20, bx = right ? x + 60 : x - 60 - w, by = Math.max(80, y - 70);
+      ctx.globalAlpha = l.a ?? 1;
+      ctx.strokeStyle = l.color; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(right ? bx : bx + w, by + h / 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, Math.max(6, SR[l.i] * 1.6), 0, 6.2832); ctx.stroke();
+      ctx.fillStyle = 'rgba(7,12,30,.82)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, by, w, h, fs * .7) : ctx.rect(bx, by, w, h); ctx.fill(); ctx.strokeStyle = 'rgba(120,165,255,.35)'; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = `600 ${fs * 1.25}px system-ui,sans-serif`; ctx.fillText(l.title, bx + fs * 1.2, by + h * .36);
+      ctx.fillStyle = l.color; ctx.font = `${fs}px system-ui,sans-serif`; ctx.fillText(l.sub, bx + fs * 1.2, by + h * .7);
+      ctx.globalAlpha = 1; boxes.push([bx, by, w, h], [x - 8, y - 8, 16, 16]); seen.add(l.i); continue;
+    }
+    ctx.font = `500 ${fs}px system-ui,sans-serif`;
+    const w = ctx.measureText(l.text).width, lx = x + (l.pos ? 0 : Math.max(6, SR[l.i] * 1.3) + 4), ly = y - fs * .6;
+    if (!free(lx, ly - fs * .6, w, fs * 1.2)) continue;
+    boxes.push([lx, ly - fs * .6, w, fs * 1.2]); seen.add(l.i);
+    ctx.shadowColor = 'rgba(0,0,0,.9)'; ctx.shadowBlur = 4; ctx.fillStyle = l.color; ctx.fillText(l.text, lx, ly); ctx.shadowBlur = 0;
+  }
+}
+
+// ---------- selection and details
+function setFade() { for (let i = 0; i < (G ? G.N : 0); i++) fadeT[i] = sel < 0 ? 1 : focused ? .07 : .35; if (sel >= 0) { fadeT[sel] = 1; for (const [j] of G.adj[sel]) fadeT[j] = 1; } }
+function select(i, focus) { sel = i; setFade(); showDetails(); if (focus) focusOn(i); overlayDirty = true; }
+function deselect() { sel = -1; if (focused) unfocus(); setFade(); hideDetails(); overlayDirty = true; }
+function lastText(path) { const t = lastTouch.get(path); return t ? `${KINDWORD[t.kind]} by ${t.agent} · ${ago(t.t)}` : 'Not this session'; }
+function showDetails() {
+  const n = G.nodes[sel], c = G.comm.id[sel];
+  $('dName').textContent = n.name; $('dPath').textContent = n.path + '.md';
+  $('dLinks').textContent = G.adj[sel].length; $('dCluster').textContent = G.comm.sizes[c] > 1 ? `#${c + 1} · ${G.comm.sizes[c]} notes` : 'No links';
+  $('dLast').textContent = lastText(n.path);
+  $('openBtn').hidden = mode !== 'live';
+  $('focusBtn').textContent = focused ? 'Show all' : 'Focus';
+  $('dLinked').replaceChildren(...G.adj[sel].map(([j]) => j).sort((a, b) => G.adj[b].length - G.adj[a].length).slice(0, 24).map(j => el('button', {textContent: G.nodes[j].name, title: G.nodes[j].path, onclick: () => select(j, focused)})));
+  $('details').hidden = false;
+}
+function hideDetails() { $('details').hidden = true; }
+$('closeBtn').onclick = deselect;
+$('focusBtn').onclick = () => { if (focused) unfocus(); else focusOn(sel); showDetails(); };
+$('openBtn').onclick = () => { if (G.vault && sel >= 0) location.href = 'obsidian://open?vault=' + encodeURIComponent(G.vault) + '&file=' + encodeURIComponent(G.nodes[sel].path); };
+
+// ---------- input
+const pointers = new Map(); let down = null, pinch = 0;
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]); down = {x: e.clientX, y: e.clientY, moved: 0, t: performance.now()}; dragging = true; cam.vyaw = cam.vpitch = 0; cv.classList.add('drag'); });
+cv.addEventListener('pointermove', e => {
+  if (!pointers.has(e.pointerId)) { hover = G ? pick(e.clientX, e.clientY) : -1; cv.classList.toggle('hover', hover >= 0); overlayDirty = true; return; }
+  const [px, py] = pointers.get(e.pointerId), dx = e.clientX - px, dy = e.clientY - py; pointers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pointers.size === 2) { const [a, b] = [...pointers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) cam.goalDist = clamp(cam.goalDist * pinch / d, 1.1, 8); pinch = d; down.moved = 99; return; }
+  down.moved += Math.abs(dx) + Math.abs(dy); cam.yaw -= dx * .006; cam.pitch += dy * .006; cam.pitchGoal = null;
+  const ms = Math.max(8, performance.now() - (down.lt || down.t)); down.lt = performance.now(); cam.vyaw = -dx * .006 / ms * 1000; cam.vpitch = dy * .006 / ms * 1000;
+});
+const release = e => {
+  pointers.delete(e.pointerId); if (pointers.size < 2) pinch = 0; if (pointers.size) return;
+  dragging = false; cv.classList.remove('drag');
+  if (down && down.moved < 5 && G) { const i = pick(e.clientX, e.clientY); if (i >= 0) select(i, focused); else if (sel >= 0) deselect(); }
+  if (down && performance.now() - (down.lt || 0) > 80) cam.vyaw = cam.vpitch = 0;
+  down = null;
+};
+cv.addEventListener('pointerup', release); cv.addEventListener('pointercancel', release);
+cv.addEventListener('pointerleave', () => { hover = -1; overlayDirty = true; });
+cv.addEventListener('dblclick', e => { const i = G ? pick(e.clientX, e.clientY) : -1; if (i >= 0) select(i, true); else if (focused) unfocus(); });
+cv.addEventListener('wheel', e => { e.preventDefault(); cam.goalDist = clamp(cam.goalDist * Math.exp(e.deltaY * .0012), 1.1, 8); }, {passive: false});
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!shapeMenu.hidden) { openShapes(false); $('shapeBtn').focus(); } else deselect(); });
+addEventListener('resize', resize);
+// shape menu: click or Enter opens it, arrows move, Escape or a click outside closes it
+const shapeMenu = $('shapeMenu'), shapeItems = [...shapeMenu.querySelectorAll('[data-shape]')];
+function openShapes(on) {
+  shapeMenu.hidden = !on; $('shapeBtn').setAttribute('aria-expanded', on);
+  if (on) (shapeMenu.querySelector('[aria-checked=true]') || shapeItems[0]).focus();
+}
+$('shapeBtn').onclick = () => openShapes(shapeMenu.hidden);
+shapeItems.forEach(b => b.onclick = () => { setShape(b.dataset.shape); openShapes(false); $('shapeBtn').focus(); });
+shapeMenu.addEventListener('keydown', e => {
+  const k = {ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1}[e.key];
+  if (k) { e.preventDefault(); shapeItems[(shapeItems.indexOf(document.activeElement) + k + shapeItems.length) % shapeItems.length].focus(); }
+});
+addEventListener('pointerdown', e => { if (!shapeMenu.hidden && !$('shapes').contains(e.target)) openShapes(false); });
+$('fsBtn').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+$('gearBtn').onclick = () => { const c = $('controls'); c.hidden = !c.hidden; $('gearBtn').setAttribute('aria-expanded', !c.hidden); };
+if (WP || innerWidth < 820) { $('controls').hidden = true; $('gearBtn').setAttribute('aria-expanded', 'false'); }
+for (const k of ['glow', 'particles', 'depth', 'intensity']) {
+  const i = $(k), out = i.nextElementSibling, show = () => out.value = Math.round(S[k] * 100) + '%';
+  i.value = S[k]; show();
+  i.oninput = () => { S[k] = +i.value; show(); saveSettings(); if (k === 'particles' && G) decor(); };
+}
+for (const k of ['rotate', 'labels']) { const i = $(k); i.checked = S[k]; i.onchange = () => { S[k] = i.checked; saveSettings(); overlayDirty = true; }; }
+$('quality').value = S.quality;
+$('quality').onchange = () => { S.quality = $('quality').value; saveSettings(); document.documentElement.classList.toggle('lite', WP || S.quality === 'low'); resize(); if (G) decor(); };
+
+// ---------- loop: 30 fps (60 on High), about 12 when nothing moves
+let lastFrame = 0;
+function frame(ms) {
+  requestAnimationFrame(frame);
+  if (!G) return;
+  const busy = dragging || morph < 1 || impulses.length || rings.length || hot || (S.rotate && !reduceMotion) || Math.abs(cam.goalDist - cam.dist) > .002 || Math.abs(cam.vyaw) > .002 || cam.pitchGoal != null;
+  if (ms - lastFrame < (busy ? 1000 / QUAL[S.quality].fps : 83) - 2) return;
+  const dt = Math.min(.1, (ms - lastFrame) / 1000); lastFrame = ms; tNow += dt;
+  update(dt); render(); overlay();
+}
+
+// ---------- data: the live server, or labelled demo data when there is none
+async function reload() { try { const d = await (await fetch('/graph', {cache: 'no-store'})).json(); load(d); } catch {} }
+function connect() {
+  const es = new EventSource('/events');
+  es.onopen = () => liveState = 'on';
+  es.onerror = () => liveState = 'off';
+  es.onmessage = m => { let e; try { e = normalize(JSON.parse(m.data)); } catch { return; } if (e) bus.emit(e); };
+}
+function demoGraph() {
+  const topics = ['Projects', 'Research', 'Hardware', 'Ideas', 'Journal', 'Code', 'Reading', 'Health', 'People'], rand = rng(3), nodes = [], links = [];
+  for (let i = 0; i < 190; i++) { const t = topics[i % 9]; nodes.push({id: i, name: t + ' note ' + (i / 9 | 0), path: t + '/Note ' + i, folder: t}); }
+  for (let i = 9; i < 190; i++) { links.push([i, i - 9 * (1 + (rand() * Math.min(4, i / 9 | 0) | 0))]); if (rand() < .5) links.push([i, (i % 9) + 9 * (rand() * (i / 9 | 0) | 0)]); if (rand() < .12) links.push([i, rand() * i | 0]); }
+  return {vault: '', nodes, links: links.filter(([a, b]) => a !== b)};
+}
+function runDemo() {
+  mode = 'demo';
+  [['Claude Code', 1300], ['LM Studio', 2100]].forEach(([who, ms]) => {
+    let cur = Math.random() * G.N | 0;
+    setInterval(() => {
+      const a = G.adj[cur]; cur = a.length && Math.random() < .8 ? a[Math.random() * a.length | 0][0] : Math.random() * G.N | 0;
+      const r = Math.random(), kind = who === 'LM Studio' ? 'read' : r < .12 ? 'edit' : r < .17 ? 'write' : 'read';
+      if (Math.random() < .15) bus.emit({type: 'activity', agent: who, activity: 'SEARCH'});
+      bus.emit({type: 'activity', agent: who, activity: kind === 'read' ? 'READ' : 'EDIT'});
+      bus.emit({type: 'touch', i: cur, agent: who, kind});
+    }, ms);
+  });
+}
+(async () => {
+  setShape(S.shape); resize();
+  try {
+    const r = await fetch('/graph', {cache: 'no-store'}); if (!r.ok) throw 0;
+    const d = await r.json(); if (!d.nodes || !d.nodes.length) throw 0;
+    load(d); $('vault').textContent = d.vault; $('vault').hidden = false; connect();
+  } catch { load(demoGraph()); runDemo(); }
+  requestAnimationFrame(frame);
+})();
 </script></body></html>
