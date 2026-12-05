@@ -87,7 +87,7 @@ Load a model that supports tools, start LM Studio's local server, then run
 ## Privacy and security
 
 - The server listens on `127.0.0.1` only, checks the `Host` header, and rejects browser cross-site posts.
-- The hook sends only the event name, tool name and file path. Prompts and file contents are not sent.
+- The hook sends only the event name, tool name, file path and Claude Code's random session id. Prompts and file contents are not sent.
 - Note names and links (not contents) are available to any program or user on this computer through
   the local port. Do not use it on a shared machine if note names are private.
 - Do not expose port 8765 to a network. There is no login.

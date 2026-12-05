@@ -53,6 +53,16 @@ def server_and_hook(tmp):
         while not any('"i": 0' in line for line in seen):
             seen.append(events.readline().decode())
         assert '"kind": "edit"' in seen[-1]
+        # Two sessions: the first to answer must not end the glow while the other still works.
+        n = len(seen)
+        calls = [{"hook_event_name": ev, "session_id": sid} for sid, ev in
+                 (("s1", "UserPromptSubmit"), ("s2", "UserPromptSubmit"), ("s1", "Stop"), ("s2", "Stop"))]
+        calls.append({"hook_event_name": "PostToolUse", "tool_name": "Read", "tool_input": {"file_path": str(vault / "B.md")}})
+        for c in calls:
+            subprocess.run([sys.executable, str(HERE / "hook.py")], input=json.dumps(c).encode(), env=env, check=True, timeout=10)
+        while '"i": 1' not in seen[-1]:
+            seen.append(events.readline().decode())
+        assert sum("ANSWER" in line for line in seen[n:]) == 1
     finally:
         server.kill()
         server.wait()

@@ -66,6 +66,7 @@ def watch():
             pass
 
 clients = []
+busy = {}  # session_id -> last event time, for sessions that have not answered yet
 
 DOING = {"Read": "READ", "Edit": "EDIT", "Write": "EDIT", "Grep": "SEARCH",
          "Glob": "SEARCH", "WebSearch": "SEARCH", "WebFetch": "READ"}
@@ -115,6 +116,15 @@ class H(BaseHTTPRequestHandler):
             if event == "PreToolUse": activity = DOING.get(tool, "RUN")
             elif event in ("UserPromptSubmit", "PostToolUse"): activity = "THINK"
             elif event == "Stop": activity = "ANSWER"
+            # Every Claude Code session shares one name, so pass on an answer only when no other
+            # session is still working. One that closed without answering is dropped after 5 minutes.
+            sid, now = data.get("session_id"), time.monotonic()
+            if sid and activity:
+                for s, t in list(busy.items()):
+                    if now - t > 300: busy.pop(s, None)
+                if activity == "ANSWER": busy.pop(sid, None)
+                else: busy[sid] = now
+                if activity == "ANSWER" and busy: activity = None
             if activity: broadcast({"agent": agent, "activity": str(activity)})
             # Which note it touched.
             path = data.get("path")

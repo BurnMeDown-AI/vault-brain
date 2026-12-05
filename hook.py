@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Claude Code hook: tell Vault Brain what happened. Sends only the event, tool name and file path."""
+"""Claude Code hook: tell Vault Brain what happened. Sends only the event, tool name, file path and session id."""
 import json, os, sys, urllib.request
 
 try:
     data = json.load(sys.stdin.buffer)
-    out = {k: data[k] for k in ("hook_event_name", "tool_name") if k in data}
+    out = {k: data[k] for k in ("hook_event_name", "tool_name", "session_id") if k in data}
     path = (data.get("tool_input") or {}).get("file_path")
     if path:
         out["tool_input"] = {"file_path": path}
