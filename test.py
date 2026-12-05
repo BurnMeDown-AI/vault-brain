@@ -33,7 +33,7 @@ def server_and_hook(tmp):
             except OSError:
                 time.sleep(0.2)
         assert len(graph["nodes"]) == 2 and graph["links"] == [[0, 1]]
-        assert status("/") == 200
+        assert status("/") == 200 and status("/v2") == 200
         assert status("/../server.py") == 404
         assert status("/graph", headers={"Host": "evil.example"}) == 403
         assert status("/touch", b"{}", {"Origin": "http://evil.example"}) == 403
@@ -46,6 +46,13 @@ def server_and_hook(tmp):
         seen = []
         while not any('"i": 1' in line for line in seen):
             seen.append(events.readline().decode())
+        assert '"kind": "read"' in seen[-1] and "secret" not in "".join(seen)
+        call = {"hook_event_name": "PostToolUse", "tool_name": "Edit", "tool_input": {"file_path": str(vault / "A.md")}}
+        subprocess.run([sys.executable, str(HERE / "hook.py")], input=json.dumps(call).encode(),
+                       env=env, check=True, timeout=10)
+        while not any('"i": 0' in line for line in seen):
+            seen.append(events.readline().decode())
+        assert '"kind": "edit"' in seen[-1]
     finally:
         server.kill()
         server.wait()

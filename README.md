@@ -50,6 +50,22 @@ Opening `index.html` by itself shows demo data.
 - Only Claude Code's own file reads, edits and writes light up a note. Searches, shell commands and
   other connectors do not.
 
+## Vault Brain 2 (preview)
+
+A new neural view at <http://127.0.0.1:8765/v2>: notes as glowing cells with dendrites, real links
+as fine fibres, and impulses that travel only along a note's real links when an AI reads, edits or
+writes it (blue/agent color for reads, amber for edits, orange for writes). It has eleven layouts: 3D brain, sphere,
+galaxy and network, plus the v1 shapes under **More shapes** (hollow orb, holo core, DNA helix, cube,
+torus ring, a tree with one limb per top-level folder, flat network). It also has a details panel with Focus, an activity history, and controls
+for glow, particles, depth of field, intensity and quality. The classic page with its ten views stays
+at `/`. Needs WebGL 2; without it the classic page opens. How it works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+The camera zooms only when you scroll or pinch. Clusters come from your links, not from guesses. The shell and dust particles are decoration and
+never light up. Searches are shown in the activity panel but light no note, because the hook does
+not send search results.
+
+To use it as the wallpaper, change `/` to `/v2` in the address in `wallpaper/index.html`.
+
 ## Desktop wallpaper (optional)
 
 The `wallpaper` folder is a web wallpaper that shows the running viewer, drawn on the graphics chip.

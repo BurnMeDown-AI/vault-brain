@@ -85,7 +85,8 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(body)
     def do_GET(self):
         if not self.local(): return self.send_error(403)
-        if self.path == "/": return self.send((HERE / "index.html").read_bytes(), "text/html; charset=utf-8")
+        page = {"/": "index.html", "/v2": "v2.html"}.get(self.path)
+        if page: return self.send((HERE / page).read_bytes(), "text/html; charset=utf-8")
         if self.path == "/graph": return self.send(json.dumps(graph).encode(), "application/json")
         if self.path != "/events": return self.send_error(404)
         self.send_response(200)
@@ -125,7 +126,9 @@ class H(BaseHTTPRequestHandler):
                 i = index.get(key)
                 if i is not None:
                     write = data.get("action") == "write" or tool in ("Edit", "Write")
-                    broadcast({"i": i, "agent": agent, "write": write})
+                    # kind is for v2; "write" stays for the v1 page.
+                    kind = "edit" if tool == "Edit" else "write" if write else "read"
+                    broadcast({"i": i, "agent": agent, "write": write, "kind": kind})
         except (ValueError, KeyError, TypeError, AttributeError, OSError):
             pass
         self.send_response(204); self.end_headers()
