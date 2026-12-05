@@ -61,9 +61,12 @@ has answered (or gone 5 minutes without an event), it fades out and the view is 
 - Drag to rotate; scroll or pinch to zoom (the camera never zooms by itself).
 - Click a note for its details, Focus, and Open in Obsidian (the vault name must match the folder name).
 - The settings button (top right) has glow, particles, depth of field, intensity, quality, auto rotate and labels.
-- Only Claude Code's own file reads, edits and writes light up a note. Searches show in the activity
-  panel but light no note, because the hook does not send search results. Clusters come from your
-  links. The shell and dust particles are decoration that never lights up; the glow and its light
+- A note lights up whenever a Claude Code session uses it: reads, edits or writes it, opens it in a
+  shell command, finds it in a search, gets it through an Obsidian connector or a subagent, or has it
+  attached with `@`. Up to 60 notes per action. Clusters come from your links.
+- What cannot light: sessions that are not Claude Code on this computer (claude.ai chats, cloud
+  sessions, other machines), a plain list of file names (`ls`), and a note the AI only names in its
+  reply. Sessions that were open before you installed may need a restart. The shell and dust particles are decoration that never lights up; the glow and its light
   rays only show that an AI is working, not what it does.
 - Needs WebGL 2 (any current browser). How it works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -87,7 +90,7 @@ Load a model that supports tools, start LM Studio's local server, then run
 ## Privacy and security
 
 - The server listens on `127.0.0.1` only, checks the `Host` header, and rejects browser cross-site posts.
-- The hook sends only the event name, tool name, file path and Claude Code's random session id. Prompts and file contents are not sent.
+- The hook sends only the event name, tool name, Claude Code's random session id and the paths of Markdown files a tool used. Prompts and file contents are not sent.
 - Note names and links (not contents) are available to any program or user on this computer through
   the local port. Do not use it on a shared machine if note names are private.
 - Do not expose port 8765 to a network. There is no login.

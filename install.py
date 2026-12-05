@@ -16,7 +16,7 @@ LABEL = "local.vault-brain"
 URL = "http://127.0.0.1:8765"
 
 
-def merge_hooks(settings, add):
+def merge_hooks(settings, add, vault=None):
     """Return settings with our hooks removed, then added again if `add`. Others are untouched."""
     hooks = settings.get("hooks", {})
     for event in list(hooks):
@@ -32,7 +32,7 @@ def merge_hooks(settings, add):
         else:
             del hooks[event]
     if add:
-        entry = {"type": "command", "command": sys.executable, "args": [HOOK, MARK],
+        entry = {"type": "command", "command": sys.executable, "args": [HOOK, MARK] + ([str(vault)] if vault else []),
                  "async": True, "timeout": 5}
         for event in EVENTS:
             group = {"hooks": [dict(entry)]}
@@ -46,13 +46,13 @@ def merge_hooks(settings, add):
     return settings
 
 
-def set_hooks(add):
+def set_hooks(add, vault=None):
     path = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "settings.json"
     if not path.exists() and not add:
         return
     try:
         old = path.read_text("utf-8") if path.exists() else ""
-        new = json.dumps(merge_hooks(json.loads(old or "{}"), add), indent=2, ensure_ascii=False) + "\n"
+        new = json.dumps(merge_hooks(json.loads(old or "{}"), add, vault), indent=2, ensure_ascii=False) + "\n"
     except (ValueError, AttributeError, TypeError) as e:
         sys.exit(f"{path} is not a settings file I understand, so I left it alone: {e}")
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -156,7 +156,7 @@ def main():
     if not vault or not vault.is_dir():
         parser.error("give the path to your vault folder")
     if not args.no_hooks:
-        set_hooks(True)
+        set_hooks(True, vault)
     if not args.no_autostart:
         autostart(vault)  # on macOS this also stops an earlier copy started at login
     if not args.no_start:

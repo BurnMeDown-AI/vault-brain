@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Usage: python3 server.py /path/to/vault   then open http://127.0.0.1:8765"""
 import json, os, queue, re, sys, threading, time
+from hook import WRITERS, note_paths  # hook.py next to this file
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -8,6 +9,11 @@ if len(sys.argv) < 2 or not Path(sys.argv[1]).expanduser().is_dir():
     sys.exit("Usage: python3 server.py /path/to/vault   (the folder must exist)")
 VAULT = Path(sys.argv[1]).expanduser().resolve()
 HERE = Path(__file__).resolve().parent
+def key_of(path):  # macOS and Windows ignore letter case in file names, so the index does too
+    k = os.path.normcase(str(path))
+    return k.lower() if sys.platform == "darwin" else k
+
+
 PORT = int(os.environ.get("VAULT_BRAIN_PORT", 8765))  # changed only by the tests
 def note_files():
     return sorted(p for p in VAULT.rglob("*.md")
@@ -25,7 +31,7 @@ def scan():
     for p in note_files():
         try: texts.append(p.read_text("utf-8", "ignore")); files.append(p)
         except OSError: pass
-    index = {os.path.normcase(str(p)): i for i, p in enumerate(files)}
+    index = {key_of(p): i for i, p in enumerate(files)}
     names = {}
     for i, p in enumerate(files):
         names.setdefault(p.stem.lower(), i)
@@ -107,7 +113,7 @@ class H(BaseHTTPRequestHandler):
             return self.send_error(403)
         try:
             size = int(self.headers.get("Content-Length", 0))
-            if not 0 < size <= 65536: raise ValueError("bad size")
+            if not 0 < size <= 4 << 20: raise ValueError("bad size")  # older hooks send whole tool results
             data = json.loads(self.rfile.read(size))
             agent = str(data.get("agent") or "Claude Code")[:40]
             event, tool = data.get("hook_event_name"), data.get("tool_name")
@@ -126,20 +132,22 @@ class H(BaseHTTPRequestHandler):
                 else: busy[sid] = now
                 if activity == "ANSWER" and busy: activity = None
             if activity: broadcast({"agent": agent, "activity": str(activity)})
-            # Which note it touched.
-            path = data.get("path")
-            if event in (None, "PostToolUse"):
-                path = path or data.get("tool_input", {}).get("file_path")
-                key = os.path.normcase(str(Path(path).resolve())) if path else None
-                if key and key not in index and key.endswith(".md") and Path(key).is_file():
-                    refresh()  # a note created a moment ago
-                i = index.get(key)
-                if i is not None:
-                    write = data.get("action") == "write" or tool in ("Edit", "Write")
-                    # kind: read, edit or write; "write" stays for older pages and other clients.
-                    kind = "edit" if tool == "Edit" else "write" if write else "read"
-                    broadcast({"i": i, "agent": agent, "write": write, "kind": kind})
-        except (ValueError, KeyError, TypeError, AttributeError, OSError):
+            # Which notes it touched: hook.py sends their paths; older hooks send the whole event.
+            if event in (None, "PostToolUse", "UserPromptSubmit"):  # the prompt: notes attached with @
+                write = data.get("action") == "write" or tool in WRITERS or str(tool).endswith(("write_note", "patch_note"))
+                # kind: read, edit or write; "write" stays for older pages and other clients.
+                kind = "edit" if tool in ("Edit", "MultiEdit") else "write" if write else "read"
+                given = [p for p in [data.get("path")] + list(data.get("paths") or []) if isinstance(p, str)]
+                for path in given + note_paths(data, str(VAULT)):  # hook.py sends resolved paths; older hooks send the whole event
+                    p = Path(path).expanduser()
+                    p = (p if p.is_absolute() else VAULT / p).resolve()  # Obsidian connectors give vault-relative paths
+                    key = key_of(p)
+                    inside = key.startswith(key_of(VAULT) + os.sep) and not any(x.startswith(".") for x in key[len(key_of(VAULT)) + 1:].split(os.sep))
+                    if key not in index and inside and key.endswith(".md") and p.is_file():
+                        refresh()  # a note created a moment ago
+                    i = index.get(key)
+                    if i is not None: broadcast({"i": i, "agent": agent, "write": write, "kind": kind})
+        except (ValueError, KeyError, TypeError, AttributeError, OSError, RuntimeError):
             pass
         self.send_response(204); self.end_headers()
 

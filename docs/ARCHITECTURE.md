@@ -5,7 +5,7 @@
 | File | Job |
 |---|---|
 | `server.py` | Local web server on `127.0.0.1:8765`. Scans the vault, serves the pages, relays activity. |
-| `hook.py` | Claude Code hook. Sends the event name, tool name and file path to `/touch`. Nothing else. |
+| `hook.py` | Claude Code hook. Sends the event name, tool name, session id and the paths of Markdown files a tool used to `/touch`. Nothing else. |
 | `lmstudio_agent.py` | Chat with a local LM Studio model that can search and read notes. Reports reads to `/touch`. |
 | `install.py` | Adds the hooks, the login item and starts the server. `--uninstall` undoes it. |
 | `index.html` | The page: neural view drawn directly with WebGL 2. Served at `/` (and `/v2`, for older links). |
@@ -29,8 +29,16 @@ rescans every 3 seconds and sends `{"reload": true}` only when notes or links ch
 | `{"i", "agent", "write", "kind"}` | The agent touched note number `i` of `/graph`. `kind` is `read`, `edit` or `write` (`write` is true for edits and writes, for older clients). |
 | `{"reload": true}` | Notes or links changed; fetch `/graph` again. |
 
-Prompts, note contents and tool output are never sent. Searches do not name notes, because the hook
-does not send search results, so the page never shows a search as a read.
+Prompts, note contents and tool output are never sent. The hook finds the notes a tool used and sends only
+their paths, at most 60 per event: the tool's own path arguments, and every `.md` in its input, output and
+the prompt (`@` mentions). For each `.md` it tries the text before it from each place a path may begin,
+longest first, relative to the session's folder (and any folder a shell command `cd`s into) and to the vault
+(the installer passes it), and keeps the first that is a real file. So spaces, quotes, escaped spaces, `./`,
+`~`, grep's `file:line:` and connectors' vault-relative or JSON-escaped paths all resolve, and nothing but
+real paths is sent. For Read, Edit and Write only the file they name counts, and a path right after `(`,
+`[` or `<` (a Markdown link inside a note's text) is not a read. The server lights the paths that are notes in
+the vault, ignoring letter case on macOS and Windows. Older hooks that post the whole event still work: the
+server runs the same search on it.
 
 ## Safe places to extend
 
@@ -38,8 +46,6 @@ does not send search results, so the page never shows a search as a read.
   `{"agent": "Name", "activity": "SEARCH"}` to `/touch`, the way `lmstudio_agent.py` does. The page
   shows any agent name with its own color. Only claim support once its events have been seen working.
 - **A new page**: read `/graph` and `/events`; add it to the page table in `server.py`.
-- **Search results**: the hook would have to send matching note paths (paths only) and the server a
-  new message type. Not done yet.
 
 ## Renderer
 
