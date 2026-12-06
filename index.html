@@ -71,6 +71,20 @@ footer{left:1.2rem;right:1.2rem;bottom:1rem;display:flex;justify-content:space-b
 footer span{display:flex;gap:1.2rem;flex-wrap:wrap;align-items:center}
 footer em{font-style:normal;display:flex;align-items:center;gap:.4rem}footer em .dot{width:.6rem;height:.6rem}
 footer b{color:var(--text);font-weight:500}
+#meeting{position:fixed;top:5rem;z-index:5;left:50%;transform:translateX(-50%);max-width:calc(100% - 2.4rem);font-size:.95rem}#meeting[hidden]{display:none}
+#meeting b{letter-spacing:.08em;text-transform:uppercase;font-size:.8rem;color:#fff}#meeting span{color:var(--dim);overflow:hidden;text-overflow:ellipsis}
+html.wp #meeting{top:7.6rem}
+#meeting button{padding:.2rem .65rem;font-size:.78rem;color:var(--text);margin-left:.2rem}#meeting button[aria-expanded=true]{background:rgba(120,165,255,.22)}
+#transcript{right:1.2rem;top:8.2rem;width:26rem;max-width:calc(100% - 2.4rem);padding:1rem 1.1rem;max-height:calc(100% - 13.5rem);overflow:auto;z-index:4}
+#trBody h3{margin:1rem 0 .3rem}#trBody h4{display:flex;gap:.5rem;align-items:center;margin:.8rem 0 .25rem;font-size:.92rem;font-weight:600}
+#trBody p{margin:.2rem 0 .45rem;font-size:.86rem;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+html.wp #transcript{top:11rem}
+#floor{position:fixed;left:50%;top:50%;width:4.4rem;height:4.4rem;transform:translate(-50%,-50%);pointer-events:none;display:grid;place-items:center;filter:drop-shadow(0 0 .5rem var(--c)) drop-shadow(0 0 1.4rem var(--c));animation:floorBeat 2.4s ease-in-out infinite}#floor[hidden]{display:none}
+#floor::before{content:'';position:absolute;inset:-18%;border-radius:50%;background:radial-gradient(circle,rgba(4,8,24,.82) 52%,rgba(4,8,24,0) 72%);z-index:-1} /* so white marks show on a white-hot core */
+#floor svg{width:100%;height:100%}#floor b{font-size:2.4rem;color:var(--c)}
+@keyframes floorBeat{50%{transform:translate(-50%,-50%) scale(1.08);opacity:.85}}
+@media (prefers-reduced-motion:reduce){#floor{animation:none}}
+.dot.rainbow{background:conic-gradient(#4285F4,#9B72CB,#D96570,#FBBC04,#34A853,#4285F4)}
 html.wp header{top:3.6rem}html.wp #activity{top:8.6rem;max-height:40rem}html.wp footer{bottom:9rem;left:19vw}
 html.wp #controls{left:auto;right:1.2rem;bottom:13rem}html.wp #details{bottom:13rem}
 @media (max-width:820px){#activity,.brand small{display:none}header{grid-template-columns:1fr auto}#controls{bottom:6.5rem}#details{left:1.2rem;width:auto}}
@@ -94,6 +108,9 @@ html.wp #controls{left:auto;right:1.2rem;bottom:13rem}html.wp #details{bottom:13
   <button id="fsBtn" class="icon glass" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
  </div>
 </header>
+<div id="floor" aria-hidden="true" hidden></div>
+<div id="meeting" class="pill glass" role="status" hidden><i class="dot"></i><b>Meeting in Progress</b><span></span><button id="trBtn" aria-expanded="false" aria-controls="transcript" hidden>Transcript</button></div>
+<aside id="transcript" class="glass" aria-label="Live meeting transcript" hidden><div class="dh"><h2>Live Transcript</h2><button id="trClose" aria-label="Close transcript">×</button></div><div id="trBody" aria-live="polite"></div></aside>
 <aside id="activity" class="glass" aria-live="polite"><h2>AI Activity</h2><div id="agents"><p class="empty">Waiting for AI activity…</p></div><h3>Recent</h3><ol id="history"></ol></aside>
 <aside id="controls" class="glass"><h2>View Controls</h2>
  <label>Glow<input type="range" id="glow" min="0" max="1" step="0.01"><output></output></label>
@@ -137,15 +154,28 @@ if (S.quality === 'low') document.documentElement.classList.add('lite');
 
 // ---------- colors
 const KIND = {write: '#ff8a1f', edit: '#ffc23d', search: '#ffe45c'};
-const AGENT_COLORS = {'Claude Code': '#3ab8ff', 'LM Studio': '#a66bff'};
-const SPARE = ['#2ee6a0', '#ff6fb5', '#7ce7ff', '#ff9f6b', '#c8ff6b'];
+// Each AI in its own brand family; no two agents share a hue. 'rainbow' cycles through RAINBOW (Gemini).
+const AGENT_COLORS = {'Claude Code': '#EFA27F', 'LM Studio': '#a66bff'};
+const SPARE = ['#ff6fb5', '#c8ff6b', '#ffd166', '#2ee6a0'];
+const RAINBOW = ['#4285F4', '#9B72CB', '#D96570', '#FBBC04', '#34A853'].map(c => hex(c));
+function rainbowAt(t) { const f = (t / 900) % RAINBOW.length, i = f | 0, u = f - i, a = RAINBOW[i], b = RAINBOW[(i + 1) % RAINBOW.length]; return a.map((c, q) => c + (b[q] - c) * u); }
+const toHex = rgb => '#' + rgb.map(c => Math.round(c * 255).toString(16).padStart(2, '0')).join('');
+function paint(a, color) { a.rainbow = color === 'rainbow'; a.rgb = a.rainbow ? rainbowAt(performance.now()) : hex(color); a.color = toHex(a.rgb); }
+// Edits and writes flash in the agent's own color, brighter, with bigger rings (see activate).
+const taskRGB = (agent, kind) => { const c = agentInfo(agent).rgb; return kind === 'read' ? c : c.map(v => v + (1 - v) * .45); };
 const PAL = [[.23, .48, 1], [.16, .78, 1], [.42, .36, 1], [.62, .38, 1], [.13, .76, .82], [.3, .62, 1], [.5, .48, 1]];
 
 // ---------- activity: events in, plain state out. The renderer only reads this.
 const bus = {fns: [], on(f) { this.fns.push(f); }, emit(e) { for (const f of this.fns) f(e); }};
 function normalize(m) {
   if (m.reload) return {type: 'reload'};
+  if ('meeting' in m) return {type: 'meeting', m: m.meeting && {title: String(m.meeting.title || 'Board meeting').slice(0, 80), speaker: String(m.meeting.speaker || '').slice(0, 40), minutes: String(m.meeting.minutes || '').slice(0, 1000)}};
   const agent = String(m.agent || 'AI').slice(0, 40);
+  if ((/^#[0-9a-f]{6}$/i.test(m.color || '') || m.color === 'rainbow') && AGENT_COLORS[agent] !== m.color) { // a client chose this agent's core color
+    AGENT_COLORS[agent] = m.color; const a = agents.get(agent);
+    if (a) { paint(a, m.color); renderLegend(); }
+    if (meetingNow) showMeeting(meetingNow); // the speaker's color may arrive after the banner
+  }
   if (m.activity) return {type: 'activity', agent, activity: String(m.activity).slice(0, 40)};
   if (Number.isInteger(m.i)) return {type: 'touch', i: m.i, agent, kind: ['read', 'edit', 'write'].includes(m.kind) ? m.kind : m.write ? 'edit' : 'read'};
   return null;
@@ -154,13 +184,77 @@ const agents = new Map(), history = [], lastTouch = new Map(); // lastTouch: not
 let lastEvent = 0, liveState = 'wait', mode = 'live';
 function agentInfo(name) {
   let a = agents.get(name);
-  if (!a) { const color = AGENT_COLORS[name] || SPARE[[...agents.keys()].filter(n => !AGENT_COLORS[n]).length % SPARE.length]; a = {name, color, rgb: hex(color), state: '', stateT: 0, last: '', lastT: 0, workT: 0, doneT: 0, evT: 0}; agents.set(name, a); renderLegend(); }
+  if (!a) { const color = AGENT_COLORS[name] || SPARE[[...agents.keys()].filter(n => !AGENT_COLORS[n]).length % SPARE.length]; a = {name, state: '', stateT: 0, last: '', lastT: 0, workT: 0, doneT: 0, evT: 0}; paint(a, color); agents.set(name, a); renderLegend(); }
   return a;
 }
 const DOING = {SEARCH: 'Searching', READ: 'Reading', THINK: 'Thinking', EDIT: 'Editing', RUN: 'Running a tool', ANSWER: 'Answered'};
 const KINDWORD = {read: 'Read', edit: 'Edited', write: 'Wrote', search: 'Searched'};
+// Simple marks shown in the core for whoever has the floor (drawn here, not official logo files).
+const rays = (lens, w, c) => `<path d="${lens.map((l, k) => { const t = k / lens.length * 6.283 + .3; return `M24 24L${(24 + Math.cos(t) * l).toFixed(1)} ${(24 + Math.sin(t) * l).toFixed(1)}`; }).join('')}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+const svg = s => `<svg viewBox="0 0 48 48" fill="none">${s}</svg>`;
+const MARKS = {
+  'Claude': svg(rays([21, 16, 20, 15, 21, 17, 20, 14, 21, 16, 19], 4.6, '#D97757')),
+  'Claude Code': svg(rays([21, 16, 20, 15, 21, 17, 20, 14, 21, 16, 19], 4.6, '#EFA27F')),
+  'ChatGPT': svg(`<g stroke="#F4F4F4" stroke-width="2.8">${[0, 60, 120].map(r => `<ellipse cx="24" cy="24" rx="8" ry="19" transform="rotate(${r} 24 24)"/>`).join('')}</g>`),
+  'Gemini': svg(`<defs><linearGradient id="gemMark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4285F4"/><stop offset=".35" stop-color="#9B72CB"/><stop offset=".65" stop-color="#D96570"/><stop offset=".85" stop-color="#FBBC04"/><stop offset="1" stop-color="#34A853"/></linearGradient></defs><path d="M24 2C24 15 33 24 46 24C33 24 24 33 24 46C24 33 15 24 2 24C15 24 24 15 24 2Z" fill="url(#gemMark)"/>`),
+  'Muse': svg(`<path d="M24 24C19 15 12 13 8 17C4 21 5 30 10 31C15 32 20 28 24 24C28 20 33 16 38 17C43 18 44 27 40 31C36 35 29 33 24 24Z" stroke="#0081FB" stroke-width="4" stroke-linejoin="round"/>`),
+  'Qwen': svg(`<g stroke="#7B61FF" stroke-width="4" stroke-linecap="round"><circle cx="22" cy="22" r="14"/><path d="M30 30L41 41"/></g><circle cx="22" cy="22" r="4.5" fill="#7B61FF"/>`),
+  'Local Scribe': svg(`<g stroke="#3DDC84" stroke-width="3" stroke-linecap="round"><rect x="13" y="13" width="22" height="22" rx="4"/><path d="M18 7v5M24 7v5M30 7v5M18 36v5M24 36v5M30 36v5M7 18h5M7 24h5M7 30h5M36 18h5M36 24h5M36 30h5"/></g><circle cx="24" cy="24" r="4.5" fill="#3DDC84"/>`),
+};
+let meetingNow = null;
+function showMeeting(m) {
+  const box = $('meeting'), floor = $('floor');
+  meetingNow = m; box.hidden = !m; floor.hidden = !m || !m.speaker;
+  if (!m) return;
+  const a = agents.get(m.speaker), color = a ? a.color : /^#/.test(AGENT_COLORS[m.speaker] || '') ? AGENT_COLORS[m.speaker] : '#7ce7ff'; // never adds an agent
+  box.querySelector('span').textContent = m.title + (m.speaker ? ' · ' + m.speaker + ' has the floor' : '');
+  const dot = box.querySelector('.dot'); dot.style.color = color; dot.classList.toggle('rainbow', !!a?.rainbow);
+  if (!floor.hidden && floor.dataset.who !== m.speaker) {
+    floor.dataset.who = m.speaker;
+    if (Object.hasOwn(MARKS, m.speaker)) floor.innerHTML = MARKS[m.speaker]; // constant markup only
+    else floor.replaceChildren(el('b', {textContent: m.speaker[0]}));
+  }
+  floor.style.setProperty('--c', color);
+  if (m.minutes) trPath = m.minutes;
+  $('trBtn').hidden = !trPath;
+}
+// ---------- live transcript: the meeting's minutes note, re-read every 2 s while the panel is open
+let trPath = '', trTimer = 0;
+function renderTranscript(md) {
+  const box = $('transcript'), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40, kids = [];
+  let para = [];
+  const flush = () => { if (para.length) kids.push(el('p', {textContent: para.join('\n')})); para = []; };
+  for (const line of md.replace(/^---\n[\s\S]*?\n---\n/, '').split('\n')) {
+    const h = /^(#{1,4})\s+(.*)/.exec(line);
+    if (!h) { if (line.trim()) para.push(line); else flush(); continue; }
+    flush();
+    if (h[1] !== '###') { kids.push(el('h3', {textContent: h[2]})); continue; }
+    const a = agents.get(h[2].replace(/ \((skeptic|chair)\)$/, '')); // a speaker: their name in their color
+    kids.push(el('h4', {}, el('i', {className: 'dot' + (a?.rainbow ? ' rainbow' : ''), style: 'color:' + (a ? a.color : '#7ce7ff')}), h[2]));
+  }
+  flush();
+  $('trBody').replaceChildren(...kids);
+  if (atEnd) box.scrollTop = box.scrollHeight; // follow new turns unless you scrolled up to read
+}
+async function pollTranscript() {
+  if ($('transcript').hidden || !trPath) return;
+  try { const r = await fetch('/note?path=' + encodeURIComponent(trPath)); if (r.ok) renderTranscript(await r.text()); } catch {}
+}
+function openTranscript(open) {
+  $('transcript').hidden = !open; $('trBtn').setAttribute('aria-expanded', String(open));
+  clearInterval(trTimer);
+  if (open) { pollTranscript(); trTimer = setInterval(pollTranscript, 2000); }
+}
+$('trBtn').onclick = () => openTranscript($('transcript').hidden);
+$('trClose').onclick = () => openTranscript(false);
+function placeFloor(cs) { // keeps the speaker's mark on the core as the view turns
+  const f = $('floor'); if (f.hidden) return;
+  f.style.visibility = cs ? '' : 'hidden';
+  if (cs) { f.style.left = cs[0] * cssW + 'px'; f.style.top = (1 - cs[1]) * cssH + 'px'; }
+}
 bus.on(e => {
   if (e.type === 'reload') return;
+  if (e.type === 'meeting') return showMeeting(e.m);
   lastEvent = performance.now();
   const a = agentInfo(e.agent);
   coreEvent(a, e);
@@ -197,7 +291,7 @@ function renderAgents() {
 }
 function renderHistory() {
   $('history').replaceChildren(...history.slice(0, 14).map(h => {
-    const color = h.kind === 'read' ? agentInfo(h.agent).color : KIND[h.kind];
+    const color = h.kind === 'search' ? KIND.search : agentInfo(h.agent).color;
     const text = h.agent + ' · ' + KINDWORD[h.kind].toLowerCase() + ' ' + h.name + (h.n > 1 ? ' ×' + h.n : '');
     const label = h.path ? el('button', {textContent: text, title: 'Select this note', onclick: () => { const i = G.byPath.get(h.path); if (i != null) select(i, false); }}) : el('span', {textContent: text});
     return el('li', {}, el('i', {className: 'dot', style: 'color:' + color}), label, el('time', {textContent: ago(h.t)}));
@@ -205,8 +299,9 @@ function renderHistory() {
 }
 function renderLegend() {
   const names = [...new Set(['Claude Code', 'LM Studio', ...agents.keys()])];
-  $('legend').replaceChildren(...names.map(n => el('em', {}, el('i', {className: 'dot', style: 'color:' + (AGENT_COLORS[n] || agentInfo(n).color)}), n + ' read')),
-    ...['write', 'edit', 'search'].map(k => el('em', {title: k === 'search' ? 'Searches do not name notes, so no note lights up' : ''}, el('i', {className: 'dot', style: 'color:' + KIND[k]}), k[0].toUpperCase() + k.slice(1))));
+  $('legend').replaceChildren(...names.map(n => { const a = agents.get(n); return el('em', {}, el('i', {className: 'dot' + (a?.rainbow ? ' rainbow' : ''), style: 'color:' + (a ? a.color : AGENT_COLORS[n])}), n); }),
+    el('em', {title: 'Edits and writes use the agent\'s color, brighter, with a bigger ring'}, 'Bright flash + ring: edit'),
+    el('em', {title: 'Searches do not name notes, so no note lights up'}, el('i', {className: 'dot', style: 'color:' + KIND.search}), 'Search'));
 }
 function renderStats() {
   const s = [['Vault', G.vault || 'demo'], ['Notes', G.N.toLocaleString()], ['Links', G.links.length.toLocaleString()], ['Clusters', G.big]];
@@ -911,13 +1006,13 @@ function agentRGB(name) { return agentInfo(name).rgb; }
 function flash(i, rgb, amt, t) { if (amt >= heat[i] * .7) col.set(rgb, i * 3); heat[i] = Math.max(heat[i], amt); tau[i] = Math.max(t, heat[i] > amt ? tau[i] : 0); }
 function activate(i, agent, kind) {
   if (!G || i < 0 || i >= G.N) return;
-  const m = S.intensity, rgb = kind === 'read' ? agentRGB(agent) : hex(KIND[kind]);
+  const m = S.intensity, rgb = taskRGB(agent, kind);
   const amt = (kind === 'write' ? 1.4 : kind === 'edit' ? 1.25 : 1) * (.7 + .6 * m);
   flash(i, rgb, amt, kind === 'read' ? 1.8 : 2.6);
   if (kind !== 'read') ember[i] = Math.max(ember[i], .6);
   rings.push({i, age: 0, dur: 1.1, rgb, size: kind === 'write' ? 10 : 8});
   if (kind === 'write') rings.push({i, age: -.2, dur: 1.3, rgb, size: 14});
-  recent = {i, t: performance.now(), text: KINDWORD[kind] + ' by ' + agent, color: kind === 'read' ? agentInfo(agent).color : KIND[kind]};
+  recent = {i, t: performance.now(), text: KINDWORD[kind] + ' by ' + agent, color: toHex(rgb)};
   const hops = m < .34 ? 1 : m < .67 ? 2 : 3, caps = [Math.round(4 + 12 * m), Math.round(1 + 3 * m), 2];
   const plan = planCascade(G.adj, i, hops, caps, Math.random), kids = plan.map(() => []);
   plan.forEach((h, k) => { if (h.parent >= 0) kids[h.parent].push(k); });
@@ -938,7 +1033,7 @@ function arrive(p) {
 }
 function strike(i, agent, kind) {
   if (!G || i < 0 || i >= G.N) return;
-  const rgb = kind === 'read' ? agentRGB(agent) : hex(KIND[kind]);
+  const rgb = taskRGB(agent, kind);
   if (kind !== 'read') { core.tint = rgb; core.tintA = 1; }
   corePulse(kind === 'read' ? .4 : .65, rgb);
   if (reduceMotion || beams.length > 24) { activate(i, agent, kind); return; }
@@ -981,6 +1076,7 @@ function update(dt) {
   for (let j = impulses.length - 1; j >= 0; j--) { const p = impulses[j]; p.t += dt / p.dur; if (p.t >= 1) { impulses.splice(j, 1); arrive(p); } }
   for (let j = rings.length - 1; j >= 0; j--) if ((rings[j].age += dt) > rings[j].dur) rings.splice(j, 1);
   const now = performance.now(); let want = 0; const mix = [0, 0, 0];
+  for (const a of agents.values()) if (a.rainbow) { a.rgb = rainbowAt(now); a.color = toHex(a.rgb); }
   for (const a of agents.values()) { const l = agentLevel(a, now); if (l > 0) { want = Math.max(want, l); for (let q = 0; q < 3; q++) mix[q] += a.rgb[q] * l; } }
   if (want > 0) { const m = Math.max(...mix); core.rgb = mix.map(c => c / m); }
   core.lvl += (want - core.lvl) * (1 - Math.exp(-dt / (want > core.lvl ? .35 : 1.6))); if (core.lvl < .001) core.lvl = 0;
@@ -1055,7 +1151,8 @@ function render() {
   let src = scene;
   levels.forEach((l, k) => { gl.bindFramebuffer(gl.FRAMEBUFFER, l.f); gl.viewport(0, 0, l.w, l.h); gl.bindTexture(gl.TEXTURE_2D, src.t); uni(PR.down, {uTx: [1 / src.w, 1 / src.h], uTh: k ? 0 : .12}); gl.drawArrays(gl.TRIANGLES, 0, 3); src = l; });
   // light rays from the core while an AI works: blur the bright parts near the core outward from it
-  const cs = coreScreen(cp), rays = core.lvl > .02 && cs, sg = orb ? [] : GLOW[S.shape].seg.map(coreScreen), seg = cs && sg[0] && sg[1] ? [...sg[0], ...sg[1]] : [...(cs || [.5, .5]), ...(cs || [.5, .5])];
+  const cs = coreScreen(cp); placeFloor(cs);
+  const rays = core.lvl > .02 && cs, sg = orb ? [] : GLOW[S.shape].seg.map(coreScreen), seg = cs && sg[0] && sg[1] ? [...sg[0], ...sg[1]] : [...(cs || [.5, .5]), ...(cs || [.5, .5])];
   if (rays) { gl.bindFramebuffer(gl.FRAMEBUFFER, rayT.f); gl.viewport(0, 0, rayT.w, rayT.h); gl.bindTexture(gl.TEXTURE_2D, levels[Math.min(1, levels.length - 1)].t); uni(PR.rays, {uC: cs, uAsp: [W / H, 1], uAmt: core.lvl * (2.3 + 1.6 * core.beat), uRad: orb ? .07 : .042, uTime: tNow}); gl.drawArrays(gl.TRIANGLES, 0, 3); }
   gl.enable(gl.BLEND);
   for (let k = levels.length - 1; k > 0; k--) { const s = levels[k], d = levels[k - 1]; gl.bindFramebuffer(gl.FRAMEBUFFER, d.f); gl.viewport(0, 0, d.w, d.h); gl.bindTexture(gl.TEXTURE_2D, s.t); uni(PR.up, {uTx: [1 / s.w, 1 / s.h]}); gl.drawArrays(gl.TRIANGLES, 0, 3); }
