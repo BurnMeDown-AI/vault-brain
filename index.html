@@ -67,21 +67,21 @@ header>*{pointer-events:auto}
 dl{display:grid;grid-template-columns:auto 1fr;gap:.3rem .8rem;margin:.8rem 0;font-size:.9rem}dt{color:var(--dim)}dd{margin:0}
 .row{display:flex;gap:.5rem}.row button{flex:1}
 .chips{display:flex;flex-wrap:wrap;gap:.3rem}.chips button{font-size:.8rem;padding:.2rem .5rem;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-footer{left:1.2rem;right:1.2rem;bottom:1rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:.4rem 1.4rem;padding:.6rem 1.1rem;font-size:.85rem;color:var(--dim)}
+footer{left:1.2rem;right:1.2rem;bottom:1rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:.4rem 1.4rem;padding:.6rem 1.1rem;font-size:max(14px,.85rem);color:var(--dim)}
 footer span{display:flex;gap:1.2rem;flex-wrap:wrap;align-items:center}
 footer em{font-style:normal;display:flex;align-items:center;gap:.4rem}footer em .dot{width:.6rem;height:.6rem}
 footer b{color:var(--text);font-weight:500}
-#meeting{position:fixed;top:5rem;z-index:5;left:50%;transform:translateX(-50%);max-width:calc(100% - 2.4rem);font-size:.95rem}#meeting[hidden]{display:none}
-#meeting b{letter-spacing:.08em;text-transform:uppercase;font-size:.8rem;color:#fff}#meeting span{color:var(--dim);overflow:hidden;text-overflow:ellipsis}
+#meeting{position:fixed;top:5rem;z-index:5;left:50%;transform:translateX(-50%);max-width:calc(100% - 2.4rem);font-size:max(14px,1rem)}#meeting[hidden]{display:none}
+#meeting b{letter-spacing:.08em;text-transform:uppercase;font-size:max(14px,.85rem);color:#fff}#meeting span{color:var(--dim);overflow:hidden;text-overflow:ellipsis}
 html.wp #meeting{top:7.6rem}
-#meeting button{padding:.2rem .65rem;font-size:.78rem;color:var(--text);margin-left:.2rem}#meeting button[aria-expanded=true]{background:rgba(120,165,255,.22)}
+#meeting button{padding:.2rem .65rem;font-size:max(14px,.8rem);color:var(--text);margin-left:.2rem}#meeting button[aria-expanded=true]{background:rgba(120,165,255,.22)}
 #transcript{right:1.2rem;top:8.2rem;width:26rem;max-width:calc(100% - 2.4rem);padding:1rem 1.1rem;max-height:calc(100% - 13.5rem);overflow:auto;z-index:4}
 #trBody h3{margin:1rem 0 .3rem}#trBody h4{display:flex;gap:.5rem;align-items:center;margin:.8rem 0 .25rem;font-size:.92rem;font-weight:600}
 #trBody p{margin:.2rem 0 .45rem;font-size:.86rem;line-height:1.45;white-space:pre-wrap;word-break:break-word}
 html.wp #transcript{top:11rem}
 #floor{position:fixed;left:50%;top:50%;width:4.4rem;height:4.4rem;transform:translate(-50%,-50%);pointer-events:none;display:grid;place-items:center;filter:drop-shadow(0 0 .5rem var(--c)) drop-shadow(0 0 1.4rem var(--c));animation:floorBeat 2.4s ease-in-out infinite}#floor[hidden]{display:none}
 #floor::before{content:'';position:absolute;inset:-18%;border-radius:50%;background:radial-gradient(circle,rgba(4,8,24,.82) 52%,rgba(4,8,24,0) 72%);z-index:-1} /* so white marks show on a white-hot core */
-#floor svg{width:100%;height:100%}#floor b{font-size:2.4rem;color:var(--c)}
+#floor svg{width:100%;height:100%}#floor b{font-size:2.4rem;color:var(--c)}#floor .who{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:.7rem;padding:.2rem .7rem;border-radius:1rem;background:rgba(4,8,24,.85);color:var(--c);font-size:max(14px,1rem);font-weight:600;white-space:nowrap}#trBody table{border-collapse:collapse;margin:.3rem 0 .6rem;font-size:.8rem}#trBody td,#trBody th{border:1px solid var(--line);padding:.2rem .4rem;vertical-align:top;text-align:left}#trBody code{font:.85em ui-monospace,Menlo,monospace;background:rgba(120,165,255,.12);padding:0 .25em;border-radius:.25em}
 @keyframes floorBeat{50%{transform:translate(-50%,-50%) scale(1.08);opacity:.85}}
 @media (prefers-reduced-motion:reduce){#floor{animation:none}}
 .dot.rainbow{background:conic-gradient(#4285F4,#9B72CB,#D96570,#FBBC04,#34A853,#4285F4)}
@@ -149,7 +149,8 @@ const S = {...DEFAULTS};
 try { const s = JSON.parse(localStorage.getItem('vaultBrain2')) || {}; for (const k in DEFAULTS) if (typeof s[k] === typeof DEFAULTS[k]) S[k] = s[k]; } catch {}
 if (!SHAPES.includes(S.shape)) S.shape = 'brain';
 if (!QUAL[S.quality]) S.quality = 'medium';
-const saveSettings = () => { try { localStorage.setItem('vaultBrain2', JSON.stringify(S)); } catch {} };
+let meetPrev = null; // the Human's shape while a meeting borrows the galaxy; never saved
+const saveSettings = () => { try { localStorage.setItem('vaultBrain2', JSON.stringify(meetPrev ? {...S, shape: meetPrev} : S)); } catch {} };
 if (S.quality === 'low') document.documentElement.classList.add('lite');
 
 // ---------- colors
@@ -169,7 +170,8 @@ const PAL = [[.23, .48, 1], [.16, .78, 1], [.42, .36, 1], [.62, .38, 1], [.13, .
 const bus = {fns: [], on(f) { this.fns.push(f); }, emit(e) { for (const f of this.fns) f(e); }};
 function normalize(m) {
   if (m.reload) return {type: 'reload'};
-  if ('meeting' in m) return {type: 'meeting', m: m.meeting && {title: String(m.meeting.title || 'Board meeting').slice(0, 80), speaker: String(m.meeting.speaker || '').slice(0, 40), minutes: String(m.meeting.minutes || '').slice(0, 1000)}};
+  if ('meeting' in m) return {type: 'meeting', m: m.meeting && {title: String(m.meeting.title || 'Board meeting').slice(0, 80), speaker: String(m.meeting.speaker || '').slice(0, 40), minutes: String(m.meeting.minutes || '').slice(0, 1000), progress: String(m.meeting.progress || '').slice(0, 60), chair: String(m.meeting.chair || '').slice(0, 40), with: String(m.meeting.with || '').slice(0, 40),
+    members: (Array.isArray(m.meeting.members) ? m.meeting.members : []).slice(0, 8).filter(p => p && typeof p.name === 'string').map(p => ({name: p.name.slice(0, 40), color: /^#[0-9a-f]{6}$/i.test(p.color || '') || p.color === 'rainbow' ? p.color : '', manual: !!p.manual}))}};
   const agent = String(m.agent || 'AI').slice(0, 40);
   if ((/^#[0-9a-f]{6}$/i.test(m.color || '') || m.color === 'rainbow') && AGENT_COLORS[agent] !== m.color) { // a client chose this agent's core color
     AGENT_COLORS[agent] = m.color; const a = agents.get(agent);
@@ -204,15 +206,21 @@ const MARKS = {
 let meetingNow = null;
 function showMeeting(m) {
   const box = $('meeting'), floor = $('floor');
-  meetingNow = m; box.hidden = !m; floor.hidden = !m || !m.speaker;
+  if (m && !meetingNow && G && S.shape !== 'galaxy') { meetPrev = S.shape; setShape('galaxy', true); } // a meeting turns the brain into a galaxy of members
+  else if (!m && meetingNow && meetPrev) { setShape(meetPrev, true); meetPrev = null; }
+  const lists = !!m?.members.length !== !!meetingNow?.members.length;
+  if (!m) overlayDirty = true;
+  meetingNow = m;
+  if (lists) { renderLegend(); renderAgents(); } box.hidden = !m; floor.hidden = !m || !m.speaker;
   if (!m) return;
   const a = agents.get(m.speaker), color = a ? a.color : /^#/.test(AGENT_COLORS[m.speaker] || '') ? AGENT_COLORS[m.speaker] : '#7ce7ff'; // never adds an agent
-  box.querySelector('span').textContent = m.title + (m.speaker ? ' · ' + m.speaker + ' has the floor' : '');
+  box.querySelector('span').textContent = m.title + (m.speaker ? ' · ' + m.speaker + (m.with ? ' answers ' + m.with : ' has the floor') : '') + (m.progress ? ' · ' + m.progress : '');
   const dot = box.querySelector('.dot'); dot.style.color = color; dot.classList.toggle('rainbow', !!a?.rainbow);
   if (!floor.hidden && floor.dataset.who !== m.speaker) {
     floor.dataset.who = m.speaker;
     if (Object.hasOwn(MARKS, m.speaker)) floor.innerHTML = MARKS[m.speaker]; // constant markup only
     else floor.replaceChildren(el('b', {textContent: m.speaker[0]}));
+    floor.append(el('span', {className: 'who', textContent: m.speaker}));
   }
   floor.style.setProperty('--c', color);
   if (m.minutes) trPath = m.minutes;
@@ -220,16 +228,36 @@ function showMeeting(m) {
 }
 // ---------- live transcript: the meeting's minutes note, re-read every 2 s while the panel is open
 let trPath = '', trTimer = 0;
+// **bold**, *italic*, `code`, [[note|alias]] and [text](url) as text nodes; anything else stays plain text
+function inline(text) {
+  const out = [], re = /\*\*(.+?)\*\*|`([^`]+)`|\[\[([^\]|]+)(?:\|([^\]]+))?\]\]|\[([^\]]+)\]\([^)]*\)|\*([^*\s][^*]*)\*/g;
+  let at = 0, m;
+  while ((m = re.exec(text))) {
+    if (m.index > at) out.push(text.slice(at, m.index));
+    out.push(m[1] != null ? el('b', {textContent: m[1]}) : m[2] != null ? el('code', {textContent: m[2]}) : m[3] != null ? el('u', {textContent: m[4] || m[3]})
+             : m[5] != null ? el('u', {textContent: m[5]}) : el('i', {textContent: m[6]}));
+    at = re.lastIndex;
+  }
+  if (at < text.length) out.push(text.slice(at));
+  return out;
+}
 function renderTranscript(md) {
   const box = $('transcript'), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40, kids = [];
   let para = [];
-  const flush = () => { if (para.length) kids.push(el('p', {textContent: para.join('\n')})); para = []; };
+  let rows = [];
+  const flush = () => {
+    if (para.length) kids.push(el('p', {}, ...inline(para.join('\n')))); para = [];
+    if (rows.length) kids.push(el('table', {}, ...rows.map((r, k) => el('tr', {}, ...r.map(c => el(k ? 'td' : 'th', {}, ...inline(c))))))); rows = [];
+  };
   for (const line of md.replace(/^---\n[\s\S]*?\n---\n/, '').split('\n')) {
     const h = /^(#{1,4})\s+(.*)/.exec(line);
+    const cells = /^\s*\|(.*)\|\s*$/.exec(line);
+    if (cells) { if (para.length) { const r = rows; rows = []; flush(); rows = r; } if (!/^[\s|:-]+$/.test(cells[1])) rows.push(cells[1].split('|').map(c => c.trim())); continue; }
+    if (rows.length) flush();
     if (!h) { if (line.trim()) para.push(line); else flush(); continue; }
     flush();
     if (h[1] !== '###') { kids.push(el('h3', {textContent: h[2]})); continue; }
-    const a = agents.get(h[2].replace(/ \((skeptic|chair)\)$/, '')); // a speaker: their name in their color
+    const a = agents.get(h[2].replace(/ \(.*\)$/, '')); // a speaker: their name in their color
     kids.push(el('h4', {}, el('i', {className: 'dot' + (a?.rainbow ? ' rainbow' : ''), style: 'color:' + (a ? a.color : '#7ce7ff')}), h[2]));
   }
   flush();
@@ -248,7 +276,7 @@ function openTranscript(open) {
 $('trBtn').onclick = () => openTranscript($('transcript').hidden);
 $('trClose').onclick = () => openTranscript(false);
 function placeFloor(cs) { // keeps the speaker's mark on the core as the view turns
-  const f = $('floor'); if (f.hidden) return;
+  const f = $('floor'); if (f.hidden || meetDraw) return; // in a galaxy meeting the mark sits on the speaker's planet
   f.style.visibility = cs ? '' : 'hidden';
   if (cs) { f.style.left = cs[0] * cssW + 'px'; f.style.top = (1 - cs[1]) * cssH + 'px'; }
 }
@@ -279,10 +307,11 @@ function addHistory(h) {
 }
 const ago = t => { const s = (performance.now() - t) / 1000; return s < 10 ? s.toFixed(1) + 's ago' : s < 90 ? Math.round(s) + 's ago' : s < 5400 ? Math.round(s / 60) + 'm ago' : Math.round(s / 3600) + 'h ago'; };
 function el(tag, props, ...kids) { const e = document.createElement(tag); Object.assign(e, props); e.append(...kids); return e; }
+const onBoard = n => !meetingNow?.members.length || meetingNow.members.some(p => p.name === n); // a meeting lists only its members
 function renderAgents() {
   const box = $('agents');
   if (!agents.size) return;
-  box.replaceChildren(...[...agents.values()].map(a => {
+  box.replaceChildren(...[...agents.values()].filter(a => onBoard(a.name)).map(a => {
     const now = performance.now(), idle = a.state === 'ANSWER' ? now - a.stateT > 3000 : agentLevel(a, now) === 0;
     const what = idle ? 'Idle' : DOING[a.state] || a.state || 'Working';
     return el('div', {className: 'agent'}, el('i', {className: 'dot', style: 'color:' + a.color}), el('b', {textContent: a.name}),
@@ -298,7 +327,7 @@ function renderHistory() {
   }));
 }
 function renderLegend() {
-  const names = [...new Set(['Claude Code', 'LM Studio', ...agents.keys()])];
+  const names = [...new Set(['Claude Code', ...agents.keys()])].filter(onBoard);
   $('legend').replaceChildren(...names.map(n => { const a = agents.get(n); return el('em', {}, el('i', {className: 'dot' + (a?.rainbow ? ' rainbow' : ''), style: 'color:' + (a ? a.color : AGENT_COLORS[n])}), n); }),
     el('em', {title: 'Edits and writes use the agent\'s color, brighter, with a bigger ring'}, 'Bright flash + ring: edit'),
     el('em', {title: 'Searches do not name notes, so no note lights up'}, el('i', {className: 'dot', style: 'color:' + KIND.search}), 'Search'));
@@ -983,13 +1012,13 @@ function decor() {
   beadsN = G.links.length ? Math.min(Math.round(24 * q), Math.floor(300000 / G.links.length)) : 0;
 }
 function writeAux() { const k = clamp(Math.sqrt(250 / G.N), .3, 1); for (let i = 0; i < G.N; i++) { auxData[i * 4] = G.rest[i * 3] * k; auxData[i * 4 + 1] = G.rest[i * 3 + 1] * k; auxData[i * 4 + 2] = G.rest[i * 3 + 2] * k; auxData[i * 4 + 3] = fade[i]; } }
-function setShape(shape) {
+function setShape(shape, temp) { // temp: a meeting's shape, not saved
   if (!SHAPES.includes(shape)) return;
   document.querySelectorAll('#shapeMenu [data-shape]').forEach(b => { b.setAttribute('aria-checked', b.dataset.shape === shape); if (b.dataset.shape === shape) $('shapeName').textContent = b.lastChild.textContent; });
   if (!G || shape === S.shape && morph >= 1) { S.shape = shape; return; }
   const now = new Float32Array(rows * 4096), e = ease(morph); // freeze the blend we are in, then blend to the new shape
   for (let i = 0; i < now.length; i++) now[i] = posA[i] + (posB[i] - posA[i]) * e;
-  S.shape = shape; saveSettings(); posA = now; posB = shapePos(shape); morph = 0; shellA = 0;
+  S.shape = shape; if (!temp) saveSettings(); posA = now; posB = shapePos(shape); morph = 0; shellA = 0;
   putTex(T.posA, posA); putTex(T.posB, posB); decor();
   cam.pitchGoal = {brain: .16, sphere: .25, galaxy: .75, network: .2, hollow: .25, core: .85, helix: .12, cube: .42, torus: .6, tree: .1, flat: 1}[shape];
   if (focused && sel >= 0) focusOn(sel);
@@ -1187,8 +1216,10 @@ function overlay() {
   if (sel >= 0) G.adj[sel].slice(0, 30).forEach(([j]) => L.push({i: j, text: G.nodes[j].name, color: 'rgba(200,225,255,.85)'}));
   if (S.labels && cam.dist < 2.5) { const big = []; for (let i = 0; i < G.N; i++) if (SR[i] > 4.5 && fade[i] > .5) big.push(i); big.sort((a, b) => SR[b] - SR[a]).slice(0, 40).forEach(i => L.push({i, text: G.nodes[i].name, color: 'rgba(190,215,255,.7)'})); }
   if (S.shape === 'tree' && morph >= 1 && G.tree) for (const t of G.tree.tips) L.push({pos: t.p, text: t.label, color: 'rgba(150,200,255,.8)'});
-  if (!L.length && idleCleared && !overlayDirty) return;
-  ctx.setTransform(udpr, 0, 0, udpr, 0, 0); ctx.clearRect(0, 0, cssW, cssH); overlayDirty = false; idleCleared = !L.length;
+  const meet = !!(meetingNow && meetingNow.members.length && S.shape === 'galaxy');
+  if (!L.length && idleCleared && !overlayDirty && !meet) return;
+  ctx.setTransform(udpr, 0, 0, udpr, 0, 0); ctx.clearRect(0, 0, cssW, cssH); overlayDirty = false; idleCleared = !L.length && !meet;
+  meetDraw = meet && drawMeeting();
   const boxes = [], seen = new Set(), free = (x, y, w, h) => !boxes.some(b => x < b[0] + b[2] && x + w > b[0] && y < b[1] + b[3] && y + h > b[1]);
   ctx.textBaseline = 'middle';
   for (const l of L) {
@@ -1213,6 +1244,67 @@ function overlay() {
     boxes.push([lx, ly - fs * .6, w, fs * 1.2]); seen.add(l.i);
     ctx.shadowColor = 'rgba(0,0,0,.9)'; ctx.shadowBlur = 4; ctx.fillStyle = l.color; ctx.fillText(l.text, lx, ly); ctx.shadowBlur = 0;
   }
+}
+
+// ---------- galaxy meeting: each member a planet, the chair at the core, lightning from whoever speaks
+let meetDraw = false;
+const meetLit = new Map(), meetHash = s => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261);
+function meetRGB(p) {
+  const a = agents.get(p.name), c = p.color || AGENT_COLORS[p.name] || '';
+  const f = a ? a.rgb : c === 'rainbow' ? rainbowAt(performance.now()) : /^#/.test(c) ? hex(c) : [.49, .9, 1];
+  return f.map(v => Math.round(v * 255));
+}
+function bolt(a, b, n, rand) { // one jagged path; widest in the middle, with an odd big kink
+  const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len, pts = [a];
+  for (let k = 1; k < n; k++) { const u = k / n, j = (rand() - .5) * len * .11 * (rand() < .3 ? 2.2 : 1) * Math.sin(u * Math.PI); pts.push([a[0] + dx * u + nx * j, a[1] + dy * u + ny * j]); }
+  pts.push(b); return pts;
+}
+function strike(pts, [r, g, b], al) {
+  const line = (w, c) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); pts.forEach((q, k) => k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); };
+  ctx.lineJoin = 'round'; line(7, `rgba(${r},${g},${b},${.1 * al})`); line(3.5, `rgba(${r},${g},${b},${.35 * al})`); line(1.3, `rgba(255,255,255,${.9 * al})`);
+}
+function drawMeeting() {
+  const m = meetingNow, a = ease(morph), chair = m.chair || 'Claude', others = m.members.filter(p => p.name !== chair), cp = corePos(), P = [];
+  const home = m.members.find(p => p.name === chair); if (home) P.push({...home, s: projectPoint(cp.slice(0, 3)), r: 0});
+  others.forEach((p, k) => {
+    const r = GAL_R1 * (.3 + .5 * k / Math.max(1, others.length - 1)), t = k * 2.4 + (reduceMotion ? 0 : tNow * .05 / r);
+    P.push({...p, s: projectPoint([cp[0] + Math.cos(t) * r, cp[1] + .02, cp[2] + Math.sin(t) * r]), r});
+  });
+  ctx.lineWidth = 1; // orbit rings
+  for (const p of P) if (p.r) {
+    ctx.strokeStyle = `rgba(150,180,255,${.13 * a})`; ctx.beginPath(); let on = false;
+    for (let k = 0; k <= 72; k++) { const t = k / 72 * 6.2832, q = projectPoint([cp[0] + Math.cos(t) * p.r, cp[1] + .02, cp[2] + Math.sin(t) * p.r]); if (!q) { on = false; continue; } on ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); on = true; }
+    ctx.stroke();
+  }
+  const sp = P.find(p => p.name === m.speaker && p.s);
+  if (sp && a > .6) for (const p of P) { // a sidebar strikes only the partner
+    if (p === sp || !p.s || p.manual || (m.with && p.name !== m.with)) continue;
+    const c = meetRGB(sp);
+    if (reduceMotion) { strike([sp.s, p.s], c, .45); continue; }
+    const rand = rng(meetHash(sp.name + p.name) + Math.floor(tNow * 1000 / 90)); // a new flicker every 90 ms
+    if (rand() > .8) continue;
+    const path = bolt(sp.s, p.s, 12, rand); strike(path, c, a);
+    if (rand() < .35) { const q = path[3 + (rand() * 6 | 0)], dx = p.s[0] - q[0], dy = p.s[1] - q[1], s = rand() < .5 ? 1 : -1; strike(bolt(q, [q[0] + (dx - s * dy) * .3, q[1] + (dy + s * dx) * .3], 5, rand), c, .6 * a); }
+  }
+  const fs = Math.max(14, remPx);
+  for (const p of P) {
+    if (!p.s) continue;
+    const l = (meetLit.get(p.name) ?? 0) * .94 + (p.name === m.speaker ? .06 : 0); meetLit.set(p.name, l);
+    const [x, y] = p.s, [r, g, b] = meetRGB(p), k = a * (p.manual ? .4 : 1), rad = remPx * (p.r ? .5 : .7) * (1 + .55 * l), breath = reduceMotion ? 1 : .8 + .2 * Math.sin(tNow * 1.6 + x * .01);
+    const halo = rad * (3 + 1.8 * l), grd = ctx.createRadialGradient(x, y, 0, x, y, halo);
+    grd.addColorStop(0, `rgba(${r},${g},${b},${(.35 + .45 * l) * breath * k})`); grd.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(x, y, halo, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = `rgba(${r},${g},${b},${k})`; ctx.beginPath(); ctx.arc(x, y, rad, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = `rgba(255,255,255,${(.5 + .4 * l) * k})`; ctx.beginPath(); ctx.arc(x, y, rad * .45, 0, 6.2832); ctx.fill();
+    if (p === sp) continue; // the speaker's name is under its mark
+    const name = p.name + (p.manual ? ' · by hand' : ''), ly = y + rad + fs * 1.1; // a dark pill, like the speaker's, keeps names readable on bright particles
+    ctx.textBaseline = 'middle'; ctx.font = `600 ${fs}px system-ui,sans-serif`; const tw = ctx.measureText(name).width + fs, th = fs * 1.6;
+    ctx.fillStyle = `rgba(4,8,24,${.78 * a})`; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - tw / 2, ly - th / 2, tw, th, th / 2) : ctx.rect(x - tw / 2, ly - th / 2, tw, th); ctx.fill();
+    ctx.textAlign = 'center'; ctx.fillStyle = `rgba(${r},${g},${b},${Math.max(k, .75 * a)})`; ctx.fillText(name, x, ly); ctx.textAlign = 'start';
+  }
+  const f = $('floor'), at = sp ? sp.s : projectPoint(cp.slice(0, 3));
+  if (!f.hidden) { f.style.visibility = at ? '' : 'hidden'; if (at) { f.style.left = at[0] + 'px'; f.style.top = at[1] + 'px'; } }
+  return true;
 }
 
 // ---------- selection and details
@@ -1265,7 +1357,7 @@ function openShapes(on) {
   if (on) (shapeMenu.querySelector('[aria-checked=true]') || shapeItems[0]).focus();
 }
 $('shapeBtn').onclick = () => openShapes(shapeMenu.hidden);
-shapeItems.forEach(b => b.onclick = () => { setShape(b.dataset.shape); openShapes(false); $('shapeBtn').focus(); });
+shapeItems.forEach(b => b.onclick = () => { meetPrev = null; setShape(b.dataset.shape); openShapes(false); $('shapeBtn').focus(); });
 shapeMenu.addEventListener('keydown', e => {
   const k = {ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1}[e.key];
   if (k) { e.preventDefault(); shapeItems[(shapeItems.indexOf(document.activeElement) + k + shapeItems.length) % shapeItems.length].focus(); }
@@ -1288,7 +1380,7 @@ let lastFrame = 0;
 function frame(ms) {
   requestAnimationFrame(frame);
   if (!G) return;
-  const busy = dragging || morph < 1 || impulses.length || rings.length || beams.length || core.pulses.length || core.lvl > .004 || core.beat > .01 || hot || (S.rotate && !reduceMotion) || Math.abs(cam.goalDist - cam.dist) > .002 || Math.abs(cam.vyaw) > .002 || cam.pitchGoal != null;
+  const busy = dragging || meetingNow || morph < 1 || impulses.length || rings.length || beams.length || core.pulses.length || core.lvl > .004 || core.beat > .01 || hot || (S.rotate && !reduceMotion) || Math.abs(cam.goalDist - cam.dist) > .002 || Math.abs(cam.vyaw) > .002 || cam.pitchGoal != null;
   if (ms - lastFrame < (busy ? 1000 / QUAL[S.quality].fps : 83) - 2) return;
   const dt = Math.min(.1, (ms - lastFrame) / 1000); lastFrame = ms; tNow += dt;
   update(dt); render(); overlay();

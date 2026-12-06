@@ -93,7 +93,8 @@ def server_and_hook(tmp):
         assert sum("ANSWER" in line for line in seen[n:]) == 1, [l for l in seen[n:] if l.strip()]
         # Board room: a meeting banner, a member's own core color, and a bad color dropped.
         n = len(seen)
-        for body in [{"meeting": {"title": "Plan", "speaker": "Gemini"}},
+        for body in [{"meeting": {"title": "Plan", "speaker": "Gemini", "progress": "Round 1 of 2 · turn 3 of 9" + "x" * 80,
+                                  "chair": "Claude", "with": "Qwen", "members": [{"name": "Claude", "color": "#D97757"}, {"name": "Muse", "color": "bad;", "manual": 1}, "junk"]}},
                      {"agent": "Gemini", "color": "#ff6fb5", "activity": "THINK"},
                      {"agent": "Odd", "color": "red;x", "activity": "THINK"},
                      {"agent": "Rain", "color": "rainbow", "activity": "THINK"}, {"meeting": None}]:
@@ -101,7 +102,8 @@ def server_and_hook(tmp):
         while len(seen) == n or '"meeting": null' not in seen[-1]:
             seen.append(events.readline().decode())
         got = "".join(seen[n:])
-        assert '"speaker": "Gemini"' in got and '"color": "#ff6fb5"' in got and '"color": "rainbow"' in got and "red;x" not in got, got
+        assert r'"progress": "Round 1 of 2 \u00b7 turn 3 of 9' + "x" * 34 + '"' in got and '"speaker": "Gemini"' in got and '"color": "#ff6fb5"' in got and '"color": "rainbow"' in got and "red;x" not in got and '"with": "Qwen"' in got and '"chair": "Claude"' in got \
+            and '{"name": "Muse", "manual": true, "color": ""}' in got and '"junk"' not in got and "bad;" not in got, got
     finally:
         server.kill()
         server.wait()

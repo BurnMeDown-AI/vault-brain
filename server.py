@@ -129,7 +129,12 @@ class H(BaseHTTPRequestHandler):
                 m = data["meeting"]
                 broadcast({"meeting": {"title": str(m.get("title") or "Board meeting")[:80],
                                        "speaker": str(m.get("speaker") or "")[:40],
-                                       "minutes": str(m.get("minutes") or "")[:1000]} if isinstance(m, dict) else None})
+                                       "minutes": str(m.get("minutes") or "")[:1000],
+                                       "progress": str(m.get("progress") or "")[:60],
+                                       "chair": str(m.get("chair") or "")[:40], "with": str(m.get("with") or "")[:40],
+                                       "members": [{"name": str(p["name"])[:40], "manual": bool(p.get("manual")),
+                                                    "color": p.get("color") if isinstance(p.get("color"), str) and re.fullmatch(r"#[0-9a-fA-F]{6}|rainbow", p["color"]) else ""}
+                                                   for p in (m.get("members") if isinstance(m.get("members"), list) else [])[:8] if isinstance(p, dict) and p.get("name")]} if isinstance(m, dict) else None})
             event, tool = data.get("hook_event_name"), data.get("tool_name")
             # What the AI is doing. THINK is inferred: it is the gap between actions.
             activity = data.get("activity")
