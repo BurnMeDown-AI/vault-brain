@@ -85,6 +85,17 @@ def server_and_hook(tmp):
         while len(seen) == n or '"i": 1' not in seen[-1]:
             seen.append(events.readline().decode())
         assert sum("ANSWER" in line for line in seen[n:]) == 1, [l for l in seen[n:] if l.strip()]
+        # Board room: a meeting banner, a member's own core color, and a bad color dropped.
+        n = len(seen)
+        for body in [{"meeting": {"title": "Plan", "speaker": "Gemini"}},
+                     {"agent": "Gemini", "color": "#ff6fb5", "activity": "THINK"},
+                     {"agent": "Odd", "color": "red;x", "activity": "THINK"},
+                     {"agent": "Rain", "color": "rainbow", "activity": "THINK"}, {"meeting": None}]:
+            assert status("/touch", json.dumps(body).encode()) == 204
+        while len(seen) == n or '"meeting": null' not in seen[-1]:
+            seen.append(events.readline().decode())
+        got = "".join(seen[n:])
+        assert '"speaker": "Gemini"' in got and '"color": "#ff6fb5"' in got and '"color": "rainbow"' in got and "red;x" not in got, got
     finally:
         server.kill()
         server.wait()

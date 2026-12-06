@@ -116,6 +116,12 @@ class H(BaseHTTPRequestHandler):
             if not 0 < size <= 4 << 20: raise ValueError("bad size")  # older hooks send whole tool results
             data = json.loads(self.rfile.read(size))
             agent = str(data.get("agent") or "Claude Code")[:40]
+            color = data.get("color")  # optional core color for a new agent, e.g. a board-room member
+            tag = {"color": color} if isinstance(color, str) and re.fullmatch(r"#[0-9a-fA-F]{6}|rainbow", color) else {}
+            if "meeting" in data:  # board room: {"title", "speaker"} while a meeting runs, null when it ends
+                m = data["meeting"]
+                broadcast({"meeting": {"title": str(m.get("title") or "Board meeting")[:80],
+                                       "speaker": str(m.get("speaker") or "")[:40]} if isinstance(m, dict) else None})
             event, tool = data.get("hook_event_name"), data.get("tool_name")
             # What the AI is doing. THINK is inferred: it is the gap between actions.
             activity = data.get("activity")
@@ -131,7 +137,7 @@ class H(BaseHTTPRequestHandler):
                 if activity == "ANSWER": busy.pop(sid, None)
                 else: busy[sid] = now
                 if activity == "ANSWER" and busy: activity = None
-            if activity: broadcast({"agent": agent, "activity": str(activity)})
+            if activity: broadcast({"agent": agent, "activity": str(activity), **tag})
             # Which notes it touched: hook.py sends their paths; older hooks send the whole event.
             if event in (None, "PostToolUse", "UserPromptSubmit"):  # the prompt: notes attached with @
                 write = data.get("action") == "write" or tool in WRITERS or str(tool).endswith(("write_note", "patch_note"))
@@ -146,7 +152,7 @@ class H(BaseHTTPRequestHandler):
                     if key not in index and inside and key.endswith(".md") and p.is_file():
                         refresh()  # a note created a moment ago
                     i = index.get(key)
-                    if i is not None: broadcast({"i": i, "agent": agent, "write": write, "kind": kind})
+                    if i is not None: broadcast({"i": i, "agent": agent, "write": write, "kind": kind, **tag})
         except (ValueError, KeyError, TypeError, AttributeError, OSError, RuntimeError):
             pass
         self.send_response(204); self.end_headers()
