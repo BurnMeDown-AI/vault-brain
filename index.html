@@ -111,7 +111,7 @@ html.wp #controls{left:auto;right:1.2rem;bottom:13rem}html.wp #details{bottom:13
 <div id="floor" aria-hidden="true" hidden></div>
 <div id="meeting" class="pill glass" role="status" hidden><i class="dot"></i><b>Meeting in Progress</b><span></span><button id="trBtn" aria-expanded="false" aria-controls="transcript" hidden>Transcript</button></div>
 <aside id="transcript" class="glass" aria-label="Live meeting transcript" hidden><div class="dh"><h2>Live Transcript</h2><button id="trClose" aria-label="Close transcript">×</button></div><div id="trBody" aria-live="polite"></div></aside>
-<aside id="activity" class="glass" aria-live="polite"><h2>AI Activity</h2><div id="agents"><p class="empty">Waiting for AI activity…</p></div><h3>Recent</h3><ol id="history"></ol></aside>
+<aside id="activity" class="glass" aria-live="polite"><h2>AI Activity</h2><div id="agents"><p class="empty">Waiting for AI activity…</p></div><h3 id="recentH" hidden>Recent</h3><ol id="history"></ol></aside>
 <aside id="controls" class="glass"><h2>View Controls</h2>
  <label>Glow<input type="range" id="glow" min="0" max="1" step="0.01"><output></output></label>
  <label>Particles<input type="range" id="particles" min="0" max="1" step="0.01"><output></output></label>
@@ -211,7 +211,8 @@ function showMeeting(m) {
   const lists = !!m?.members.length !== !!meetingNow?.members.length;
   if (!m) overlayDirty = true;
   meetingNow = m;
-  if (lists) { renderLegend(); renderAgents(); } box.hidden = !m; floor.hidden = !m || !m.speaker;
+  if (lists) { renderLegend(); renderAgents(); renderHistory(); }
+  box.hidden = !m; floor.hidden = !m || !m.speaker;
   if (!m) return;
   const a = agents.get(m.speaker), color = a ? a.color : /^#/.test(AGENT_COLORS[m.speaker] || '') ? AGENT_COLORS[m.speaker] : '#7ce7ff'; // never adds an agent
   box.querySelector('span').textContent = m.title + (m.speaker ? ' · ' + m.speaker + (m.with ? ' answers ' + m.with : ' has the floor') : '') + (m.progress ? ' · ' + m.progress : '');
@@ -318,8 +319,11 @@ function renderAgents() {
       el('time', {textContent: ago(Math.max(a.stateT, a.lastT))}), el('small', {textContent: what + (a.last ? ' · ' + a.last : '')}));
   }));
 }
+const MEETING_RECENT_MEMBERS_ONLY = true; // false: Recent keeps every agent's reads during a meeting
 function renderHistory() {
-  $('history').replaceChildren(...history.slice(0, 14).map(h => {
+  const rows = history.filter(h => !MEETING_RECENT_MEMBERS_ONLY || onBoard(h.agent)).slice(0, 14);
+  $('recentH').hidden = !rows.length; // no heading over an empty list
+  $('history').replaceChildren(...rows.map(h => {
     const color = h.kind === 'search' ? KIND.search : agentInfo(h.agent).color;
     const text = h.agent + ' · ' + KINDWORD[h.kind].toLowerCase() + ' ' + h.name + (h.n > 1 ? ' ×' + h.n : '');
     const label = h.path ? el('button', {textContent: text, title: 'Select this note', onclick: () => { const i = G.byPath.get(h.path); if (i != null) select(i, false); }}) : el('span', {textContent: text});
