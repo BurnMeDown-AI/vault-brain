@@ -198,6 +198,7 @@ const MARKS = {
   'ChatGPT': svg(`<g stroke="#F4F4F4" stroke-width="2.8">${[0, 60, 120].map(r => `<ellipse cx="24" cy="24" rx="8" ry="19" transform="rotate(${r} 24 24)"/>`).join('')}</g>`),
   'Gemini': svg(`<defs><linearGradient id="gemMark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4285F4"/><stop offset=".35" stop-color="#9B72CB"/><stop offset=".65" stop-color="#D96570"/><stop offset=".85" stop-color="#FBBC04"/><stop offset="1" stop-color="#34A853"/></linearGradient></defs><path d="M24 2C24 15 33 24 46 24C33 24 24 33 24 46C24 33 15 24 2 24C15 24 24 15 24 2Z" fill="url(#gemMark)"/>`),
   'Muse': svg(`<path d="M24 24C19 15 12 13 8 17C4 21 5 30 10 31C15 32 20 28 24 24C28 20 33 16 38 17C43 18 44 27 40 31C36 35 29 33 24 24Z" stroke="#0081FB" stroke-width="4" stroke-linejoin="round"/>`),
+  'Qwen': svg(`<g stroke="#7B61FF" stroke-width="4" stroke-linecap="round"><circle cx="22" cy="22" r="14"/><path d="M30 30L41 41"/></g><circle cx="22" cy="22" r="4.5" fill="#7B61FF"/>`),
   'Local Scribe': svg(`<g stroke="#3DDC84" stroke-width="3" stroke-linecap="round"><rect x="13" y="13" width="22" height="22" rx="4"/><path d="M18 7v5M24 7v5M30 7v5M18 36v5M24 36v5M30 36v5M7 18h5M7 24h5M7 30h5M36 18h5M36 24h5M36 30h5"/></g><circle cx="24" cy="24" r="4.5" fill="#3DDC84"/>`),
 };
 let meetingNow = null;
