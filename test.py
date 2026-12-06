@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """python3 test.py  - checks the server, the hook and the installer without touching your settings."""
-import json, os, subprocess, sys, tempfile, time, urllib.error, urllib.request
+import json, os, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -22,7 +22,8 @@ def server_and_hook(tmp):
     vault.mkdir()
     (vault / "A.md").write_text("see [[B]]", "utf-8")
     (vault / "B.md").write_text("caf\u00e9", "utf-8")
-    env = {**os.environ, "VAULT_BRAIN_PORT": str(PORT)}
+    (tmp / "outside.md").write_text("not in the vault", "utf-8")
+    env ={**os.environ, "VAULT_BRAIN_PORT": str(PORT)}
     server = subprocess.Popen([sys.executable, str(HERE / "server.py"), str(vault)], env=env,
                               stdout=subprocess.DEVNULL)
     try:
@@ -36,6 +37,11 @@ def server_and_hook(tmp):
         assert status("/") == 200 and status("/v2") == 200
         assert status("/../server.py") == 404
         assert status("/graph", headers={"Host": "evil.example"}) == 403
+        # Live transcript: vault notes only, never anything outside it
+        assert web.open(BASE + "/note?path=A.md", timeout=3).read() == b"see [[B]]"
+        assert status("/note?path=" + urllib.parse.quote(str(vault / "B.md"))) == 200
+        assert status("/note?path=../outside.md") == 404 and status("/note?path=/etc/hosts") == 404
+        assert status("/note?path=A.md", headers={"Host": "evil.example"}) == 403
         assert status("/touch", b"{}", {"Origin": "http://evil.example"}) == 403
         events = web.open(BASE + "/events", timeout=5)
         time.sleep(0.3)

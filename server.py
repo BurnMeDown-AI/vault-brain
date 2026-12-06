@@ -4,6 +4,7 @@ import json, os, queue, re, sys, threading, time
 from hook import WRITERS, note_paths  # hook.py next to this file
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 if len(sys.argv) < 2 or not Path(sys.argv[1]).expanduser().is_dir():
     sys.exit("Usage: python3 server.py /path/to/vault   (the folder must exist)")
@@ -95,6 +96,12 @@ class H(BaseHTTPRequestHandler):
         page = {"/": "index.html", "/v2": "index.html"}.get(self.path)  # /v2: older links and wallpapers
         if page: return self.send((HERE / page).read_bytes(), "text/html; charset=utf-8")
         if self.path == "/graph": return self.send(json.dumps(graph).encode(), "application/json")
+        if self.path.startswith("/note?"):  # a meeting's live transcript: only notes already in the index
+            p = Path(parse_qs(urlsplit(self.path).query).get("path", [""])[0]).expanduser()
+            p = (p if p.is_absolute() else VAULT / p).resolve()
+            if key_of(p) not in index and p.is_file(): refresh()  # minutes created a moment ago
+            if key_of(p) not in index: return self.send_error(404)
+            return self.send(p.read_bytes(), "text/plain; charset=utf-8")
         if self.path != "/events": return self.send_error(404)
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
@@ -121,7 +128,8 @@ class H(BaseHTTPRequestHandler):
             if "meeting" in data:  # board room: {"title", "speaker"} while a meeting runs, null when it ends
                 m = data["meeting"]
                 broadcast({"meeting": {"title": str(m.get("title") or "Board meeting")[:80],
-                                       "speaker": str(m.get("speaker") or "")[:40]} if isinstance(m, dict) else None})
+                                       "speaker": str(m.get("speaker") or "")[:40],
+                                       "minutes": str(m.get("minutes") or "")[:1000]} if isinstance(m, dict) else None})
             event, tool = data.get("hook_event_name"), data.get("tool_name")
             # What the AI is doing. THINK is inferred: it is the gap between actions.
             activity = data.get("activity")

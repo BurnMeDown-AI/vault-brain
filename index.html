@@ -71,9 +71,14 @@ footer{left:1.2rem;right:1.2rem;bottom:1rem;display:flex;justify-content:space-b
 footer span{display:flex;gap:1.2rem;flex-wrap:wrap;align-items:center}
 footer em{font-style:normal;display:flex;align-items:center;gap:.4rem}footer em .dot{width:.6rem;height:.6rem}
 footer b{color:var(--text);font-weight:500}
-#meeting{position:fixed;top:5rem;left:50%;transform:translateX(-50%);max-width:calc(100% - 2.4rem);font-size:.95rem}#meeting[hidden]{display:none}
+#meeting{position:fixed;top:5rem;z-index:5;left:50%;transform:translateX(-50%);max-width:calc(100% - 2.4rem);font-size:.95rem}#meeting[hidden]{display:none}
 #meeting b{letter-spacing:.08em;text-transform:uppercase;font-size:.8rem;color:#fff}#meeting span{color:var(--dim);overflow:hidden;text-overflow:ellipsis}
 html.wp #meeting{top:7.6rem}
+#meeting button{padding:.2rem .65rem;font-size:.78rem;color:var(--text);margin-left:.2rem}#meeting button[aria-expanded=true]{background:rgba(120,165,255,.22)}
+#transcript{right:1.2rem;top:8.2rem;width:26rem;max-width:calc(100% - 2.4rem);padding:1rem 1.1rem;max-height:calc(100% - 13.5rem);overflow:auto;z-index:4}
+#trBody h3{margin:1rem 0 .3rem}#trBody h4{display:flex;gap:.5rem;align-items:center;margin:.8rem 0 .25rem;font-size:.92rem;font-weight:600}
+#trBody p{margin:.2rem 0 .45rem;font-size:.86rem;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+html.wp #transcript{top:11rem}
 #floor{position:fixed;left:50%;top:50%;width:4.4rem;height:4.4rem;transform:translate(-50%,-50%);pointer-events:none;display:grid;place-items:center;filter:drop-shadow(0 0 .5rem var(--c)) drop-shadow(0 0 1.4rem var(--c));animation:floorBeat 2.4s ease-in-out infinite}#floor[hidden]{display:none}
 #floor::before{content:'';position:absolute;inset:-18%;border-radius:50%;background:radial-gradient(circle,rgba(4,8,24,.82) 52%,rgba(4,8,24,0) 72%);z-index:-1} /* so white marks show on a white-hot core */
 #floor svg{width:100%;height:100%}#floor b{font-size:2.4rem;color:var(--c)}
@@ -104,7 +109,8 @@ html.wp #controls{left:auto;right:1.2rem;bottom:13rem}html.wp #details{bottom:13
  </div>
 </header>
 <div id="floor" aria-hidden="true" hidden></div>
-<div id="meeting" class="pill glass" role="status" hidden><i class="dot"></i><b>Meeting in Progress</b><span></span></div>
+<div id="meeting" class="pill glass" role="status" hidden><i class="dot"></i><b>Meeting in Progress</b><span></span><button id="trBtn" aria-expanded="false" aria-controls="transcript" hidden>Transcript</button></div>
+<aside id="transcript" class="glass" aria-label="Live meeting transcript" hidden><div class="dh"><h2>Live Transcript</h2><button id="trClose" aria-label="Close transcript">×</button></div><div id="trBody" aria-live="polite"></div></aside>
 <aside id="activity" class="glass" aria-live="polite"><h2>AI Activity</h2><div id="agents"><p class="empty">Waiting for AI activity…</p></div><h3>Recent</h3><ol id="history"></ol></aside>
 <aside id="controls" class="glass"><h2>View Controls</h2>
  <label>Glow<input type="range" id="glow" min="0" max="1" step="0.01"><output></output></label>
@@ -163,7 +169,7 @@ const PAL = [[.23, .48, 1], [.16, .78, 1], [.42, .36, 1], [.62, .38, 1], [.13, .
 const bus = {fns: [], on(f) { this.fns.push(f); }, emit(e) { for (const f of this.fns) f(e); }};
 function normalize(m) {
   if (m.reload) return {type: 'reload'};
-  if ('meeting' in m) return {type: 'meeting', m: m.meeting && {title: String(m.meeting.title || 'Board meeting').slice(0, 80), speaker: String(m.meeting.speaker || '').slice(0, 40)}};
+  if ('meeting' in m) return {type: 'meeting', m: m.meeting && {title: String(m.meeting.title || 'Board meeting').slice(0, 80), speaker: String(m.meeting.speaker || '').slice(0, 40), minutes: String(m.meeting.minutes || '').slice(0, 1000)}};
   const agent = String(m.agent || 'AI').slice(0, 40);
   if ((/^#[0-9a-f]{6}$/i.test(m.color || '') || m.color === 'rainbow') && AGENT_COLORS[agent] !== m.color) { // a client chose this agent's core color
     AGENT_COLORS[agent] = m.color; const a = agents.get(agent);
@@ -208,7 +214,38 @@ function showMeeting(m) {
     else floor.replaceChildren(el('b', {textContent: m.speaker[0]}));
   }
   floor.style.setProperty('--c', color);
+  if (m.minutes) trPath = m.minutes;
+  $('trBtn').hidden = !trPath;
 }
+// ---------- live transcript: the meeting's minutes note, re-read every 2 s while the panel is open
+let trPath = '', trTimer = 0;
+function renderTranscript(md) {
+  const box = $('transcript'), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40, kids = [];
+  let para = [];
+  const flush = () => { if (para.length) kids.push(el('p', {textContent: para.join('\n')})); para = []; };
+  for (const line of md.replace(/^---\n[\s\S]*?\n---\n/, '').split('\n')) {
+    const h = /^(#{1,4})\s+(.*)/.exec(line);
+    if (!h) { if (line.trim()) para.push(line); else flush(); continue; }
+    flush();
+    if (h[1] !== '###') { kids.push(el('h3', {textContent: h[2]})); continue; }
+    const a = agents.get(h[2].replace(/ \((skeptic|chair)\)$/, '')); // a speaker: their name in their color
+    kids.push(el('h4', {}, el('i', {className: 'dot' + (a?.rainbow ? ' rainbow' : ''), style: 'color:' + (a ? a.color : '#7ce7ff')}), h[2]));
+  }
+  flush();
+  $('trBody').replaceChildren(...kids);
+  if (atEnd) box.scrollTop = box.scrollHeight; // follow new turns unless you scrolled up to read
+}
+async function pollTranscript() {
+  if ($('transcript').hidden || !trPath) return;
+  try { const r = await fetch('/note?path=' + encodeURIComponent(trPath)); if (r.ok) renderTranscript(await r.text()); } catch {}
+}
+function openTranscript(open) {
+  $('transcript').hidden = !open; $('trBtn').setAttribute('aria-expanded', String(open));
+  clearInterval(trTimer);
+  if (open) { pollTranscript(); trTimer = setInterval(pollTranscript, 2000); }
+}
+$('trBtn').onclick = () => openTranscript($('transcript').hidden);
+$('trClose').onclick = () => openTranscript(false);
 function placeFloor(cs) { // keeps the speaker's mark on the core as the view turns
   const f = $('floor'); if (f.hidden) return;
   f.style.visibility = cs ? '' : 'hidden';
