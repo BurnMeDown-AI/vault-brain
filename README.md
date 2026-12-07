@@ -87,6 +87,18 @@ It uses noticeable processor and battery power.
 Load a model that supports tools, start LM Studio's local server, then run
 `python3 lmstudio_agent.py "/path/to/your/vault"`. The model can search and read notes, not change them.
 
+## Record and replay (optional)
+
+To show Vault Brain to others without real AI work, record what it shows and play it back later:
+
+```bash
+python3 replay.py record demo.jsonl          # until Ctrl+C
+python3 replay.py play demo.jsonl --speed 4  # to the running server
+```
+
+Pauses longer than 8 seconds are shortened (`--skip`). A recording keeps note paths relative to the vault and
+holds your note titles, so keep it private. Notes light on playback only if they exist in the vault being watched.
+
 ## Privacy and security
 
 - The server listens on `127.0.0.1` only, checks the `Host` header, and rejects browser cross-site posts.

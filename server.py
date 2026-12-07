@@ -65,6 +65,8 @@ def watch():
     while True:
         time.sleep(3)
         try:
+            b = (HERE / "index.html").stat().st_mtime_ns  # pages left open (wallpaper) reload themselves when the page file changes
+            if b != build[0]: build[0] = b; broadcast({"build": b})
             now = signature()
             if now != last:
                 last = now
@@ -73,6 +75,7 @@ def watch():
             pass
 
 clients = []
+build = [(HERE / "index.html").stat().st_mtime_ns]
 busy = {}  # session_id -> last event time, for sessions that have not answered yet
 
 DOING = {"Read": "READ", "Edit": "EDIT", "Write": "EDIT", "Grep": "SEARCH",
@@ -102,11 +105,16 @@ class H(BaseHTTPRequestHandler):
             if key_of(p) not in index and p.is_file(): refresh()  # minutes created a moment ago
             if key_of(p) not in index: return self.send_error(404)
             return self.send(p.read_bytes(), "text/plain; charset=utf-8")
+        if self.path.startswith("/img?"):  # a design meeting's thumbnails: images inside the vault only
+            p = Path(parse_qs(urlsplit(self.path).query).get("path", [""])[0]).expanduser().resolve()
+            kinds = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
+            if VAULT not in p.parents or p.suffix.lower() not in kinds or not p.is_file(): return self.send_error(404)
+            return self.send(p.read_bytes(), kinds[p.suffix.lower()])
         if self.path != "/events": return self.send_error(404)
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
-        q = queue.Queue(); clients.append(q)
+        q = queue.Queue(); clients.append(q); q.put(json.dumps({"build": build[0]}))
         try:
             while True:
                 try: msg = f"data: {q.get(timeout=15)}\n\n"
@@ -131,6 +139,9 @@ class H(BaseHTTPRequestHandler):
                                        "speaker": str(m.get("speaker") or "")[:40],
                                        "minutes": str(m.get("minutes") or "")[:1000],
                                        "progress": str(m.get("progress") or "")[:60],
+                                       "kind": "design" if m.get("kind") == "design" else "",
+                                       "images": [{"seat": str(i.get("seat"))[:40], "path": str(i.get("path"))[:400]}
+                                                  for i in (m.get("images") if isinstance(m.get("images"), list) else [])[:24] if isinstance(i, dict) and i.get("path")],
                                        "chair": str(m.get("chair") or "")[:40], "with": str(m.get("with") or "")[:40],
                                        "members": [{"name": str(p["name"])[:40], "manual": bool(p.get("manual")),
                                                     "color": p.get("color") if isinstance(p.get("color"), str) and re.fullmatch(r"#[0-9a-fA-F]{6}|rainbow", p["color"]) else ""}

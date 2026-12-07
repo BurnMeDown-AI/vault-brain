@@ -173,7 +173,15 @@ def note_paths(tmp):
     check(post("Bash", {"command": "x"}, {"stdout": "\n".join([A("In/Plain.md")] * 50000)}), ["In/Plain.md"])
     assert len(hook.note_paths(post("Bash", {"command": "x"}, {"stdout": "\n".join(A(n) for n in ["In/Plain.md"] * 3 + ["Upper.MD"])}), str(V))) == 2
 
-for check in (server_and_hook, note_paths, installer, login_item):
+def replay_body(tmp):
+    import replay
+    assert replay.body({"t": 1, "meeting": None}) == {"meeting": None}
+    assert replay.body({"agent": "Gemini", "color": "rainbow", "activity": "READ"}) == {"agent": "Gemini", "color": "rainbow", "activity": "READ"}
+    assert replay.body({"agent": "A", "path": "In/x.md", "kind": "edit"})["tool_name"] == "Edit"
+    assert replay.body({"agent": "A", "path": "In/x.md", "write": False})["action"] == "read"
+    assert replay.body({"agent": "A", "build": 3}) is None
+
+for check in (server_and_hook, note_paths, installer, login_item, replay_body):
     with tempfile.TemporaryDirectory() as d:
         check(Path(d).resolve())
     print("ok", check.__name__)

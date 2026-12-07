@@ -79,6 +79,7 @@ html.wp #meeting{top:7.6rem}
 #trBody h3{margin:1rem 0 .3rem}#trBody h4{display:flex;gap:.5rem;align-items:center;margin:.8rem 0 .25rem;font-size:.92rem;font-weight:600}
 #trBody p{margin:.2rem 0 .45rem;font-size:.86rem;line-height:1.45;white-space:pre-wrap;word-break:break-word}
 html.wp #transcript{top:11rem}
+#gallery{position:fixed;left:50%;bottom:1rem;transform:translateX(-50%);z-index:5;max-width:calc(100% - 2rem);display:flex;gap:.9rem;padding:.6rem .8rem;overflow-x:auto}#gallery[hidden]{display:none}#gallery .seat{display:flex;flex-direction:column;gap:.3rem;min-width:4.5rem}#gallery .seat>b{font-size:max(12px,.75rem);color:var(--c);white-space:nowrap}#gallery .row{display:flex;gap:.3rem}#gallery .ph{width:4.5rem;height:6rem;border:1px dashed var(--line);border-radius:.3rem;display:grid;place-items:center;color:var(--dim);font-size:.7rem}#gallery img{width:4.5rem;height:6rem;object-fit:cover;border-radius:.3rem;border:1px solid var(--c);cursor:zoom-in}
 #floor{position:fixed;left:50%;top:50%;width:4.4rem;height:4.4rem;transform:translate(-50%,-50%);pointer-events:none;display:grid;place-items:center;filter:drop-shadow(0 0 .5rem var(--c)) drop-shadow(0 0 1.4rem var(--c));animation:floorBeat 2.4s ease-in-out infinite}#floor[hidden]{display:none}
 #floor::before{content:'';position:absolute;inset:-18%;border-radius:50%;background:radial-gradient(circle,rgba(4,8,24,.82) 52%,rgba(4,8,24,0) 72%);z-index:-1} /* so white marks show on a white-hot core */
 #floor svg{width:100%;height:100%}#floor b{font-size:2.4rem;color:var(--c)}#floor .who{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:.7rem;padding:.2rem .7rem;border-radius:1rem;background:rgba(4,8,24,.85);color:var(--c);font-size:max(14px,1rem);font-weight:600;white-space:nowrap}#trBody table{border-collapse:collapse;margin:.3rem 0 .6rem;font-size:.8rem}#trBody td,#trBody th{border:1px solid var(--line);padding:.2rem .4rem;vertical-align:top;text-align:left}#trBody code{font:.85em ui-monospace,Menlo,monospace;background:rgba(120,165,255,.12);padding:0 .25em;border-radius:.25em}
@@ -109,6 +110,7 @@ html.wp #controls{left:auto;right:1.2rem;bottom:13rem}html.wp #details{bottom:13
  </div>
 </header>
 <div id="floor" aria-hidden="true" hidden></div>
+<div id="gallery" class="glass" hidden></div>
 <div id="meeting" class="pill glass" role="status" hidden><i class="dot"></i><b>Meeting in Progress</b><span></span><button id="trBtn" aria-expanded="false" aria-controls="transcript" hidden>Transcript</button></div>
 <aside id="transcript" class="glass" aria-label="Live meeting transcript" hidden><div class="dh"><h2>Live Transcript</h2><button id="trClose" aria-label="Close transcript">×</button></div><div id="trBody" aria-live="polite"></div></aside>
 <aside id="activity" class="glass" aria-live="polite"><h2>AI Activity</h2><div id="agents"><p class="empty">Waiting for AI activity…</p></div><h3 id="recentH" hidden>Recent</h3><ol id="history"></ol></aside>
@@ -171,7 +173,7 @@ const PAL = [[.23, .48, 1], [.16, .78, 1], [.42, .36, 1], [.62, .38, 1], [.13, .
 const bus = {fns: [], on(f) { this.fns.push(f); }, emit(e) { for (const f of this.fns) f(e); }};
 function normalize(m) {
   if (m.reload) return {type: 'reload'};
-  if ('meeting' in m) return {type: 'meeting', m: m.meeting && {title: String(m.meeting.title || 'Board meeting').slice(0, 80), speaker: String(m.meeting.speaker || '').slice(0, 40), minutes: String(m.meeting.minutes || '').slice(0, 1000), progress: String(m.meeting.progress || '').slice(0, 60), chair: String(m.meeting.chair || '').slice(0, 40), with: String(m.meeting.with || '').slice(0, 40),
+  if ('meeting' in m) return {type: 'meeting', m: m.meeting && {title: String(m.meeting.title || 'Board meeting').slice(0, 80), speaker: String(m.meeting.speaker || '').slice(0, 40), minutes: String(m.meeting.minutes || '').slice(0, 1000), progress: String(m.meeting.progress || '').slice(0, 60), kind: m.meeting.kind === 'design' ? 'design' : '', images: (Array.isArray(m.meeting.images) ? m.meeting.images : []).slice(0, 24).filter(i => i && typeof i.path === 'string').map(i => ({seat: String(i.seat || '').slice(0, 40), path: i.path.slice(0, 400)})), chair: String(m.meeting.chair || '').slice(0, 40), with: String(m.meeting.with || '').slice(0, 40),
     members: (Array.isArray(m.meeting.members) ? m.meeting.members : []).slice(0, 8).filter(p => p && typeof p.name === 'string').map(p => ({name: p.name.slice(0, 40), color: /^#[0-9a-f]{6}$/i.test(p.color || '') || p.color === 'rainbow' ? p.color : '', manual: !!p.manual}))}};
   const agent = String(m.agent || 'AI').slice(0, 40);
   if ((/^#[0-9a-f]{6}$/i.test(m.color || '') || m.color === 'rainbow') && AGENT_COLORS[agent] !== m.color) { // a client chose this agent's core color
@@ -205,6 +207,16 @@ const MARKS = {
   'Local Scribe': svg(`<g stroke="#3DDC84" stroke-width="3" stroke-linecap="round"><rect x="13" y="13" width="22" height="22" rx="4"/><path d="M18 7v5M24 7v5M30 7v5M18 36v5M24 36v5M30 36v5M7 18h5M7 24h5M7 30h5M36 18h5M36 24h5M36 30h5"/></g><circle cx="24" cy="24" r="4.5" fill="#3DDC84"/>`),
 };
 let meetingNow = null;
+function renderGallery(m) { // a graphic design meeting: each seat's finished images as small thumbnails
+  const g = $('gallery'); g.hidden = !m?.kind;
+  if (!m?.kind) return g.replaceChildren();
+  const sig = JSON.stringify([m.members, m.images]); if (g.dataset.sig === sig) return; g.dataset.sig = sig;
+  g.replaceChildren(...m.members.map(p => {
+    const mine = m.images.filter(i => i.seat === p.name), c = /^#/.test(p.color) ? p.color : '#7ce7ff';
+    const row = el('div', {className: 'row'}, ...(mine.length ? mine : [null]).map(i => i ? el('img', {src: '/img?path=' + encodeURIComponent(i.path), loading: 'lazy', alt: p.name + ' design', onclick: () => window.open('/img?path=' + encodeURIComponent(i.path))}) : el('div', {className: 'ph', textContent: '…'})));
+    const d = el('div', {className: 'seat'}, el('b', {textContent: p.name}), row); d.style.setProperty('--c', c); return d;
+  }));
+}
 function showMeeting(m) {
   const box = $('meeting'), floor = $('floor');
   if (m && !meetingNow && G && S.shape !== 'galaxy') { meetPrev = S.shape; setShape('galaxy', true); } // a meeting turns the brain into a galaxy of members
@@ -213,6 +225,8 @@ function showMeeting(m) {
   if (!m) overlayDirty = true;
   meetingNow = m;
   if (lists) { renderLegend(); renderAgents(); renderHistory(); }
+  renderGallery(m);
+  box.querySelector('b').textContent = m?.kind ? 'Graphic Design Meeting' : 'Meeting in Progress';
   box.hidden = !m; floor.hidden = !m || !m.speaker;
   if (!m) return;
   const a = agents.get(m.speaker), color = a ? a.color : /^#/.test(AGENT_COLORS[m.speaker] || '') ? AGENT_COLORS[m.speaker] : '#7ce7ff'; // never adds an agent
@@ -1269,7 +1283,7 @@ function bolt(a, b, n, rand) { // one jagged path; widest in the middle, with an
   for (let k = 1; k < n; k++) { const u = k / n, j = (rand() - .5) * len * .11 * (rand() < .3 ? 2.2 : 1) * Math.sin(u * Math.PI); pts.push([a[0] + dx * u + nx * j, a[1] + dy * u + ny * j]); }
   pts.push(b); return pts;
 }
-function strike(pts, [r, g, b], al) {
+function drawBolt(pts, [r, g, b], al) { // not strike(): that name lights a note
   const line = (w, c) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); pts.forEach((q, k) => k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); };
   ctx.lineJoin = 'round'; line(7, `rgba(${r},${g},${b},${.1 * al})`); line(3.5, `rgba(${r},${g},${b},${.35 * al})`); line(1.3, `rgba(255,255,255,${.9 * al})`);
 }
@@ -1290,11 +1304,11 @@ function drawMeeting() {
   if (sp && a > .6) for (const p of P) { // a sidebar strikes only the partner
     if (p === sp || !p.s || p.manual || (m.with && p.name !== m.with)) continue;
     const c = meetRGB(sp);
-    if (reduceMotion) { strike([sp.s, p.s], c, .45); continue; }
+    if (reduceMotion) { drawBolt([sp.s, p.s], c, .45); continue; }
     const rand = rng(meetHash(sp.name + p.name) + Math.floor(tNow * 1000 / 90)); // a new flicker every 90 ms
     if (rand() > .8) continue;
-    const path = bolt(sp.s, p.s, 12, rand); strike(path, c, a);
-    if (rand() < .35) { const q = path[3 + (rand() * 6 | 0)], dx = p.s[0] - q[0], dy = p.s[1] - q[1], s = rand() < .5 ? 1 : -1; strike(bolt(q, [q[0] + (dx - s * dy) * .3, q[1] + (dy + s * dx) * .3], 5, rand), c, .6 * a); }
+    const path = bolt(sp.s, p.s, 12, rand); drawBolt(path, c, a);
+    if (rand() < .35) { const q = path[3 + (rand() * 6 | 0)], dx = p.s[0] - q[0], dy = p.s[1] - q[1], s = rand() < .5 ? 1 : -1; drawBolt(bolt(q, [q[0] + (dx - s * dy) * .3, q[1] + (dy + s * dx) * .3], 5, rand), c, .6 * a); }
   }
   const fs = Math.max(14, remPx);
   for (const p of P) {
@@ -1402,7 +1416,7 @@ function connect() {
   const es = new EventSource('/events');
   es.onopen = () => liveState = 'on';
   es.onerror = () => liveState = 'off';
-  es.onmessage = m => { let e; try { e = normalize(JSON.parse(m.data)); } catch { return; } if (e) bus.emit(e); };
+  es.onmessage = m => { let e; try { const j = JSON.parse(m.data); if ('build' in j) { if (window.__build && window.__build !== j.build) location.reload(); window.__build = j.build; return; } e = normalize(j); } catch { return; } if (e) bus.emit(e); };
 }
 function demoGraph() {
   const topics = ['Projects', 'Research', 'Hardware', 'Ideas', 'Journal', 'Code', 'Reading', 'Health', 'People'], rand = rng(3), nodes = [], links = [];
