@@ -107,6 +107,9 @@ VAULT_BRAIN_PORT=8766 python3 server.py "demo/Demo Vault"   # then open http://1
 python3 replay.py play demo/board-meeting.jsonl --port 8766
 ```
 
+`demo/design-meeting.jsonl` (about 2¾ minutes) shows a graphic design committee drawing five posters, then the
+board picking one, with a sidebar to clarify a detail.
+
 ## Privacy and security
 
 - The server listens on `127.0.0.1` only, checks the `Host` header, and rejects browser cross-site posts.

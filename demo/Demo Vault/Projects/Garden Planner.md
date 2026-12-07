@@ -13,3 +13,7 @@ This is a fictional project for the Vault Brain demo.
 - Water only when both read dry; skip a watering if rain is forecast.
 - Start with one bed for two weeks before buying more sensors.
 - Minutes: [[2026-01-15 Review - Garden Planner - soil sensors (minutes)]]
+
+## Board meeting 2026-01-20: poster designs
+- Use Meta Muse's poster with a larger tagline; Gemini's is the runner-up.
+- Designs: [[Designs]]. Minutes: [[2026-01-20 Review - Garden Planner - poster designs (minutes)]]
