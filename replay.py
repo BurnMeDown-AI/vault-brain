@@ -3,11 +3,15 @@
   python3 replay.py record demo.jsonl          # until Ctrl-C: every event, timed, with note paths
   python3 replay.py play demo.jsonl --speed 4  # sends them again to the running server
 
+The public demo: a made-up vault and meeting, on a second server so your own vault is untouched:
+  VAULT_BRAIN_PORT=8766 python3 server.py "demo/Demo Vault" # then open http://127.0.0.1:8766/
+  python3 replay.py play demo/board-meeting.jsonl --port 8766
+
 Notes light on playback only if the same vault-relative paths exist in the vault being watched.
 """
 import argparse, json, time, urllib.request
 
-BASE = "http://127.0.0.1:8765"
+BASE = "http://127.0.0.1:8765"  # --port changes it
 web = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
@@ -70,8 +74,10 @@ if __name__ == "__main__":
     ap.add_argument("mode", choices=["record", "play"])
     ap.add_argument("file")
     ap.add_argument("--speed", type=float, default=1, help="playback speed, e.g. 4 = four times faster")
+    ap.add_argument("--port", type=int, default=8765, help="the Vault Brain server's port")
     ap.add_argument("--skip", type=float, default=8, help="cap any pause at this many seconds (before speed)")
     a = ap.parse_args()
+    BASE = f"http://127.0.0.1:{a.port}"
     try:
         record(a.file) if a.mode == "record" else play(a.file, a.speed, a.skip)
     except KeyboardInterrupt:

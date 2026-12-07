@@ -1,0 +1,73 @@
+{"t": 0.5, "agent": "Claude Code", "activity": "THINK"}
+{"t": 1.5, "agent": "Claude Code", "activity": "READ"}
+{"t": 2.0, "agent": "Claude Code", "write": false, "kind": "read", "path": "Projects/Garden Planner.md"}
+{"t": 3.0, "agent": "Claude Code", "activity": "READ"}
+{"t": 3.5, "agent": "Claude Code", "write": false, "kind": "read", "path": "Projects/Soil Sensors.md"}
+{"t": 4.5, "agent": "Claude Code", "activity": "READ"}
+{"t": 5.0, "agent": "Claude Code", "write": false, "kind": "read", "path": "Projects/Watering Schedule.md"}
+{"t": 6.0, "agent": "Claude Code", "activity": "READ"}
+{"t": 6.5, "agent": "Claude Code", "write": false, "kind": "read", "path": "Projects/Raised Bed Layout.md"}
+{"t": 8, "agent": "Claude Code", "activity": "EDIT"}
+{"t": 8.5, "agent": "Claude Code", "write": true, "kind": "write", "path": "Board/Briefs/2026-01-15 Review - Garden Planner - soil sensors.md"}
+{"t": 11, "meeting": {"title": "Demo - Garden Planner - soil sensors", "speaker": "Claude", "minutes": "Board/Meetings/2026-01-15 Review - Garden Planner - soil sensors (minutes).md", "progress": "Round 1 of 1 \u00b7 turn 1 of 6", "kind": "", "images": [], "chair": "Claude", "with": "", "members": [{"name": "Claude", "manual": false, "color": "#D97757"}, {"name": "ChatGPT", "manual": false, "color": "#F4F4F4"}, {"name": "Gemini", "manual": false, "color": "rainbow"}, {"name": "Qwen", "manual": false, "color": "#7B61FF"}, {"name": "Nemotron", "manual": false, "color": "#76B900"}]}}
+{"t": 11.3, "agent": "Claude", "activity": "READ", "color": "#D97757"}
+{"t": 11.4, "agent": "Claude", "write": false, "kind": "read", "path": "Board/Briefs/2026-01-15 Review - Garden Planner - soil sensors.md", "color": "#D97757"}
+{"t": 12.0, "agent": "Claude", "write": false, "kind": "read", "path": "Projects/Garden Planner.md", "color": "#D97757"}
+{"t": 12.6, "agent": "Claude", "write": false, "kind": "read", "path": "Projects/Soil Sensors.md", "color": "#D97757"}
+{"t": 13.2, "agent": "Claude", "write": false, "kind": "read", "path": "Projects/Watering Schedule.md", "color": "#D97757"}
+{"t": 13.8, "agent": "Claude", "write": false, "kind": "read", "path": "Projects/Raised Bed Layout.md", "color": "#D97757"}
+{"t": 14, "agent": "Claude", "activity": "THINK", "color": "#D97757"}
+{"t": 20, "agent": "Claude", "write": false, "kind": "read", "path": "Board/Meetings/2026-01-15 Review - Garden Planner - soil sensors (minutes).md", "color": "#D97757"}
+{"t": 20.3, "agent": "Claude", "activity": "ANSWER", "color": "#D97757"}
+{"t": 22, "meeting": {"title": "Demo - Garden Planner - soil sensors", "speaker": "ChatGPT", "minutes": "Board/Meetings/2026-01-15 Review - Garden Planner - soil sensors (minutes).md", "progress": "Round 1 of 1 \u00b7 turn 2 of 6", "kind": "", "images": [], "chair": "Claude", "with": "", "members": [{"name": "Claude", "manual": false, "color": "#D97757"}, {"name": "ChatGPT", "manual": false, "color": "#F4F4F4"}, {"name": "Gemini", "manual": false, "color": "rainbow"}, {"name": "Qwen", "manual": false, "color": "#7B61FF"}, {"name": "Nemotron", "manual": false, "color": "#76B900"}]}}
+{"t": 22.3, "agent": "ChatGPT", "activity": "READ", "color": "#F4F4F4"}
+{"t": 22.4, "agent": "ChatGPT", "write": false, "kind": "read", "path": "Board/Briefs/2026-01-15 Review - Garden Planner - soil sensors.md", "color": "#F4F4F4"}
+{"t": 23.0, "agent": "ChatGPT", "write": false, "kind": "read", "path": "Projects/Garden Planner.md", "color": "#F4F4F4"}
+{"t": 23.6, "agent": "ChatGPT", "write": false, "kind": "read", "path": "Projects/Soil Sensors.md", "color": "#F4F4F4"}
+{"t": 25, "agent": "ChatGPT", "activity": "THINK", "color": "#F4F4F4"}
+{"t": 31, "agent": "ChatGPT", "write": false, "kind": "read", "path": "Board/Meetings/2026-01-15 Review - Garden Planner - soil sensors (minutes).md", "color": "#F4F4F4"}
+{"t": 31.3, "agent": "ChatGPT", "activity": "ANSWER", "color": "#F4F4F4"}
+{"t": 33, "meeting": {"title": "Demo - Garden Planner - soil sensors", "speaker": "Gemini", "minutes": "Board/Meetings/2026-01-15 Review - Garden Planner - soil sensors (minutes).md", "progress": "Round 1 of 1 \u00b7 turn 3 of 6", "kind": "", "images": [], "chair": "Claude", "with": "", "members": [{"name": "Claude", "manual": false, "color": "#D97757"}, {"name": "ChatGPT", "manual": false, "color": "#F4F4F4"}, {"name": "Gemini", "manual": false, "color": "rainbow"}, {"name": "Qwen", "manual": false, "color": "#7B61FF"}, {"name": "Nemotron", "manual": false, "color": "#76B900"}]}}
+{"t": 33.3, "agent": "Gemini", "activity": "READ", "color": "rainbow"}
+{"t": 33.4, "agent": "Gemini", "write": false, "kind": "read", "path": "Board/Briefs/2026-01-15 Review - Garden Planner - soil sensors.md", "color": "rainbow"}
+{"t": 34.0, "agent": "Gemini", "write": false, "kind": "read", "path": "Projects/Garden Planner.md", "color": "rainbow"}
+{"t": 34.6, "agent": "Gemini", "write": false, "kind": "read", "path": "Projects/Soil Sensors.md", "color": "rainbow"}
+{"t": 35.2, "agent": "Gemini", "write": false, "kind": "read", "path": "Projects/Watering Schedule.md", "color": "rainbow"}
+{"t": 35.8, "agent": "Gemini", "write": false, "kind": "read", "path": "Projects/Raised Bed Layout.md", "color": "rainbow"}
+{"t": 36, "agent": "Gemini", "activity": "THINK", "color": "rainbow"}
+{"t": 42, "agent": "Gemini", "write": false, "kind": "read", "path": "Board/Meetings/2026-01-15 Review - Garden Planner - soil sensors (minutes).md", "color": "rainbow"}
+{"t": 42.3, "agent": "Gemini", "activity": "ANSWER", "color": "rainbow"}
+{"t": 44, "meeting": {"title": "Demo - Garden Planner - soil sensors", "speaker": "Qwen", "minutes": "Board/Meetings/2026-01-15 Review - Garden Planner - soil sensors (minutes).md", "progress": "Round 1 of 1 \u00b7 sidebar with Claude \u00b7 turn 4 of 6", "kind": "", "images": [], "chair": "Claude", "with": "Claude", "members": [{"name": "Claude", "manual": false, "color": "#D97757"}, {"name": "ChatGPT", "manual": false, "color": "#F4F4F4"}, {"name": "Gemini", "manual": false, "color": "rainbow"}, {"name": "Qwen", "manual": false, "color": "#7B61FF"}, {"name": "Nemotron", "manual": false, "color": "#76B900"}]}}
+{"t": 44.3, "agent": "Qwen", "activity": "READ", "color": "#7B61FF"}
+{"t": 44.4, "agent": "Qwen", "write": false, "kind": "read", "path": "Board/Briefs/2026-01-15 Review - Garden Planner - soil sensors.md", "color": "#7B61FF"}
+{"t": 45.0, "agent": "Qwen", "write": false, "kind": "read", "path": "Projects/Garden Planner.md", "color": "#7B61FF"}
+{"t": 45.6, "agent": "Qwen", "write": false, "kind": "read", "path": "Projects/Soil Sensors.md", "color": "#7B61FF"}
+{"t": 47, "agent": "Qwen", "activity": "THINK", "color": "#7B61FF"}
+{"t": 53, "agent": "Qwen", "write": false, "kind": "read", "path": "Board/Meetings/2026-01-15 Review - Garden Planner - soil sensors (minutes).md", "color": "#7B61FF"}
+{"t": 53.3, "agent": "Qwen", "activity": "ANSWER", "color": "#7B61FF"}
+{"t": 55, "meeting": {"title": "Demo - Garden Planner - soil sensors", "speaker": "Nemotron", "minutes": "Board/Meetings/2026-01-15 Review - Garden Planner - soil sensors (minutes).md", "progress": "Round 1 of 1 \u00b7 turn 5 of 6", "kind": "", "images": [], "chair": "Claude", "with": "", "members": [{"name": "Claude", "manual": false, "color": "#D97757"}, {"name": "ChatGPT", "manual": false, "color": "#F4F4F4"}, {"name": "Gemini", "manual": false, "color": "rainbow"}, {"name": "Qwen", "manual": false, "color": "#7B61FF"}, {"name": "Nemotron", "manual": false, "color": "#76B900"}]}}
+{"t": 55.3, "agent": "Nemotron", "activity": "READ", "color": "#76B900"}
+{"t": 55.4, "agent": "Nemotron", "write": false, "kind": "read", "path": "Board/Briefs/2026-01-15 Review - Garden Planner - soil sensors.md", "color": "#76B900"}
+{"t": 56.0, "agent": "Nemotron", "write": false, "kind": "read", "path": "Projects/Garden Planner.md", "color": "#76B900"}
+{"t": 56.6, "agent": "Nemotron", "write": false, "kind": "read", "path": "Projects/Soil Sensors.md", "color": "#76B900"}
+{"t": 57.2, "agent": "Nemotron", "write": false, "kind": "read", "path": "Projects/Watering Schedule.md", "color": "#76B900"}
+{"t": 57.8, "agent": "Nemotron", "write": false, "kind": "read", "path": "Projects/Raised Bed Layout.md", "color": "#76B900"}
+{"t": 58, "agent": "Nemotron", "activity": "THINK", "color": "#76B900"}
+{"t": 64, "agent": "Nemotron", "write": false, "kind": "read", "path": "Board/Meetings/2026-01-15 Review - Garden Planner - soil sensors (minutes).md", "color": "#76B900"}
+{"t": 64.3, "agent": "Nemotron", "activity": "ANSWER", "color": "#76B900"}
+{"t": 66, "meeting": {"title": "Demo - Garden Planner - soil sensors", "speaker": "Claude", "minutes": "Board/Meetings/2026-01-15 Review - Garden Planner - soil sensors (minutes).md", "progress": "decision \u00b7 turn 6 of 6", "kind": "", "images": [], "chair": "Claude", "with": "", "members": [{"name": "Claude", "manual": false, "color": "#D97757"}, {"name": "ChatGPT", "manual": false, "color": "#F4F4F4"}, {"name": "Gemini", "manual": false, "color": "rainbow"}, {"name": "Qwen", "manual": false, "color": "#7B61FF"}, {"name": "Nemotron", "manual": false, "color": "#76B900"}]}}
+{"t": 66.3, "agent": "Claude", "activity": "READ", "color": "#D97757"}
+{"t": 66.4, "agent": "Claude", "write": false, "kind": "read", "path": "Board/Briefs/2026-01-15 Review - Garden Planner - soil sensors.md", "color": "#D97757"}
+{"t": 67.0, "agent": "Claude", "write": false, "kind": "read", "path": "Projects/Garden Planner.md", "color": "#D97757"}
+{"t": 67.6, "agent": "Claude", "write": false, "kind": "read", "path": "Projects/Soil Sensors.md", "color": "#D97757"}
+{"t": 69, "agent": "Claude", "activity": "THINK", "color": "#D97757"}
+{"t": 75, "agent": "Claude", "write": false, "kind": "read", "path": "Board/Meetings/2026-01-15 Review - Garden Planner - soil sensors (minutes).md", "color": "#D97757"}
+{"t": 75.3, "agent": "Claude", "activity": "ANSWER", "color": "#D97757"}
+{"t": 77, "meeting": {"title": "Demo - Garden Planner - soil sensors", "speaker": "Claude", "minutes": "Board/Meetings/2026-01-15 Review - Garden Planner - soil sensors (minutes).md", "progress": "ratings \u00b7 minutes saved", "kind": "", "images": [], "chair": "Claude", "with": "", "members": [{"name": "Claude", "manual": false, "color": "#D97757"}, {"name": "ChatGPT", "manual": false, "color": "#F4F4F4"}, {"name": "Gemini", "manual": false, "color": "rainbow"}, {"name": "Qwen", "manual": false, "color": "#7B61FF"}, {"name": "Nemotron", "manual": false, "color": "#76B900"}]}}
+{"t": 78, "agent": "Claude", "write": true, "kind": "write", "path": "Board/Meetings/2026-01-15 Review - Garden Planner - soil sensors (minutes).md", "color": "#D97757"}
+{"t": 82, "meeting": null}
+{"t": 83, "agent": "Claude Code", "activity": "READ"}
+{"t": 84, "agent": "Claude Code", "write": false, "kind": "read", "path": "Board/Meetings/2026-01-15 Review - Garden Planner - soil sensors (minutes).md"}
+{"t": 86, "agent": "Claude Code", "activity": "EDIT"}
+{"t": 87, "agent": "Claude Code", "write": true, "kind": "edit", "path": "Projects/Garden Planner.md"}
+{"t": 91, "agent": "Claude Code", "activity": "ANSWER"}

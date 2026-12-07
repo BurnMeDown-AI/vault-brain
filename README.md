@@ -99,6 +99,14 @@ python3 replay.py play demo.jsonl --speed 4  # to the running server
 Pauses longer than 8 seconds are shortened (`--skip`). A recording keeps note paths relative to the vault and
 holds your note titles, so keep it private. Notes light on playback only if they exist in the vault being watched.
 
+A ready-made demo of an AI board meeting (about 90 seconds, a made-up vault) runs on a second server, away
+from your own vault:
+
+```bash
+VAULT_BRAIN_PORT=8766 python3 server.py "demo/Demo Vault"   # then open http://127.0.0.1:8766/
+python3 replay.py play demo/board-meeting.jsonl --port 8766
+```
+
 ## Privacy and security
 
 - The server listens on `127.0.0.1` only, checks the `Host` header, and rejects browser cross-site posts.

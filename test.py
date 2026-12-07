@@ -180,6 +180,10 @@ def replay_body(tmp):
     assert replay.body({"agent": "A", "path": "In/x.md", "kind": "edit"})["tool_name"] == "Edit"
     assert replay.body({"agent": "A", "path": "In/x.md", "write": False})["action"] == "read"
     assert replay.body({"agent": "A", "build": 3}) is None
+    demo = Path(__file__).parent / "demo"  # every note the public demo touches is in its vault
+    for e in map(json.loads, open(demo / "board-meeting.jsonl")):
+        for p in [e.get("path"), (e.get("meeting") or {}).get("minutes")]:
+            assert p is None or (demo / "Demo Vault" / p).is_file(), p
 
 for check in (server_and_hook, note_paths, installer, login_item, replay_body):
     with tempfile.TemporaryDirectory() as d:
