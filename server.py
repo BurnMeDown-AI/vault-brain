@@ -16,6 +16,8 @@ def key_of(path):  # macOS and Windows ignore letter case in file names, so the 
 
 
 PORT = int(os.environ.get("VAULT_BRAIN_PORT", 8765))  # changed only by the tests
+# Optional: names that may view (not post), one per line, e.g. a Tailscale serve name such as mac.tailnet.ts.net
+VIEW_HOSTS = {l.strip() for l in (HERE / "view-hosts.txt").read_text("utf-8").splitlines() if l.strip() and not l.startswith("#")} if (HERE / "view-hosts.txt").is_file() else set()
 def note_files():
     return sorted(p for p in VAULT.rglob("*.md")
                   if not any(x.startswith(".") for x in p.relative_to(VAULT).parts))
@@ -86,8 +88,9 @@ def broadcast(message):
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
-    def local(self):
-        return self.headers.get("Host") in (f"127.0.0.1:{PORT}", f"localhost:{PORT}")
+    def local(self, view=False):  # view: also a name from view-hosts.txt (reading only; posting stays on this machine)
+        host = self.headers.get("Host")
+        return host in (f"127.0.0.1:{PORT}", f"localhost:{PORT}") or view and host in VIEW_HOSTS
     def send(self, body, kind):
         self.send_response(200)
         self.send_header("Content-Type", kind)
@@ -95,7 +98,7 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
     def do_GET(self):
-        if not self.local(): return self.send_error(403)
+        if not self.local(view=True): return self.send_error(403)
         page = {"/": "index.html", "/v2": "index.html"}.get(self.path)  # /v2: older links and wallpapers
         if page: return self.send((HERE / page).read_bytes(), "text/html; charset=utf-8")
         if self.path == "/graph": return self.send(json.dumps(graph).encode(), "application/json")
@@ -106,7 +109,8 @@ class H(BaseHTTPRequestHandler):
             if key_of(p) not in index: return self.send_error(404)
             return self.send(p.read_bytes(), "text/plain; charset=utf-8")
         if self.path.startswith("/img?"):  # a design meeting's thumbnails: images inside the vault only
-            p = Path(parse_qs(urlsplit(self.path).query).get("path", [""])[0]).expanduser().resolve()
+            p = Path(parse_qs(urlsplit(self.path).query).get("path", [""])[0]).expanduser()
+            p = (p if p.is_absolute() else VAULT / p).resolve()  # a relative path is inside the vault, as for /note?
             kinds = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
             if VAULT not in p.parents or p.suffix.lower() not in kinds or not p.is_file(): return self.send_error(404)
             return self.send(p.read_bytes(), kinds[p.suffix.lower()])

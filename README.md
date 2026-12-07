@@ -114,6 +114,10 @@ python3 replay.py play demo/board-meeting.jsonl --port 8766
 - Note names and links (not contents) are available to any program or user on this computer through
   the local port. Do not use it on a shared machine if note names are private.
 - Do not expose port 8765 to a network. There is no login.
+- To watch from your phone over [Tailscale](https://tailscale.com), run `tailscale serve --bg 8765` and put the
+  name it prints (for example `mac.tailnet.ts.net`) in a file `view-hosts.txt` next to `server.py`, then restart
+  the server. Devices on your tailnet can then view (the page, note names and links, and meeting minutes), but only
+  this computer can post activity. Keep it `tailnet only`: never use `tailscale funnel`.
 
 ## Tests
 

@@ -24,6 +24,9 @@ def server_and_hook(tmp):
     (vault / "B.md").write_text("caf\u00e9", "utf-8")
     (tmp / "outside.md").write_text("not in the vault", "utf-8")
     env ={**os.environ, "VAULT_BRAIN_PORT": str(PORT)}
+    hosts = HERE / "view-hosts.txt"
+    assert not hosts.exists(), "move view-hosts.txt aside to run the tests"
+    hosts.write_text("# a phone over Tailscale\nphone.example\n", "utf-8")
     server = subprocess.Popen([sys.executable, str(HERE / "server.py"), str(vault)], env=env,
                               stdout=subprocess.DEVNULL)
     try:
@@ -42,7 +45,13 @@ def server_and_hook(tmp):
         assert status("/note?path=" + urllib.parse.quote(str(vault / "B.md"))) == 200
         assert status("/note?path=../outside.md") == 404 and status("/note?path=/etc/hosts") == 404
         assert status("/note?path=A.md", headers={"Host": "evil.example"}) == 403
+        (vault / "pic.png").write_bytes(b"x"); (tmp / "out.png").write_bytes(b"x")  # design thumbnails: vault images only
+        assert status("/img?path=pic.png") == 200 and status("/img?path=" + urllib.parse.quote(str(vault / "pic.png"))) == 200
+        assert status("/img?path=../out.png") == 404 and status("/img?path=A.md") == 404
         assert status("/touch", b"{}", {"Origin": "http://evil.example"}) == 403
+        # view-hosts.txt: those names may view, never post
+        assert status("/graph", headers={"Host": "phone.example"}) == 200 and status("/", headers={"Host": "phone.example"}) == 200
+        assert status("/touch", b"{}", {"Host": "phone.example"}) == 403 and status("/graph", headers={"Host": "# a phone over Tailscale"}) == 403
         events = web.open(BASE + "/events", timeout=5)
         time.sleep(0.3)
         call = {"hook_event_name": "PostToolUse", "tool_name": "Read", "prompt": "secret",
@@ -106,6 +115,7 @@ def server_and_hook(tmp):
             and '{"name": "Muse", "manual": true, "color": ""}' in got and '"junk"' not in got and "bad;" not in got, got
     finally:
         server.kill()
+        hosts.unlink()
         server.wait()
 
 
@@ -181,8 +191,9 @@ def replay_body(tmp):
     assert replay.body({"agent": "A", "path": "In/x.md", "write": False})["action"] == "read"
     assert replay.body({"agent": "A", "build": 3}) is None
     demo = Path(__file__).parent / "demo"  # every note the public demo touches is in its vault
-    for e in map(json.loads, open(demo / "board-meeting.jsonl")):
-        for p in [e.get("path"), (e.get("meeting") or {}).get("minutes")]:
+    for e in (json.loads(l) for f in demo.glob("*.jsonl") for l in open(f)):
+        m = e.get("meeting") or {}
+        for p in [e.get("path"), m.get("minutes")] + [i["path"] for i in m.get("images", [])]:
             assert p is None or (demo / "Demo Vault" / p).is_file(), p
 
 for check in (server_and_hook, note_paths, installer, login_item, replay_body):
